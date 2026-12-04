@@ -138,3 +138,25 @@ def test_fedora_run_uses_unprivileged_user(monkeypatch):
     command = calls[0]
     assert command[command.index("--user") + 1] == "65534:65534"
     assert "--privileged" not in command
+
+
+def test_fedora_remove_requires_fedora_ownership_label(monkeypatch):
+    from distrobridge.fedora import remove_fedora_environment
+
+    monkeypatch.setattr("distrobridge.fedora._inspect", lambda *args: "debian")
+    with pytest.raises(RuntimeError, match="not marked"):
+        remove_fedora_environment(ENGINE, "fedora-test", approved=True)
+
+
+def test_fedora_install_rejects_docker_even_when_rootless(tmp_path, monkeypatch):
+    package = tmp_path / "demo.rpm"
+    package.write_bytes(b"rpm")
+    docker = ContainerEngine("/usr/bin/docker", "docker", "27.0", True)
+    with pytest.raises(PermissionError, match="Podman"):
+        install_rpm(docker, "container", package, approved=True)
+
+
+def test_fedora_run_rejects_docker_even_when_rootless(monkeypatch):
+    docker = ContainerEngine("/usr/bin/docker", "docker", "27.0", True)
+    with pytest.raises(PermissionError, match="Podman"):
+        run_fedora_application(docker, "container", "/usr/bin/demo")
