@@ -1,99 +1,99 @@
 # Compatibility and validation matrix
 
-This document separates implemented code paths from environments that have actually been tested. A feature existing in the code is not evidence that it works on every Linux distribution.
+This document distinguishes implemented behavior, automated CI evidence and actual host acceptance. A passing unit test or container test does not prove compatibility with every Linux distribution or third-party application.
 
 ## Current evidence
 
 | Area | Automated evidence | Real-host evidence | Status |
 |---|---|---|---|
-| Python CLI | CI on Python 3.10–3.13, ubuntu-latest | Not equivalent to every distro | CI-covered |
-| User installer/uninstaller | CI install, launch, reinstall and uninstall smoke test | Host acceptance harness available | CI-covered |
-| Native ELF inspection | Unit tests and mocked integration tests | No broad distro matrix recorded | Partial |
-| AppImage/JAR inspection and execution | Unit tests | Depends on host runtime/libraries | Partial |
+| Python CLI | CI on Python 3.10–3.13; maintainer host suite on Python 3.14.8 | Omarchy 4.5.0 | Host-tested for general CLI and test suite |
+| User installer/uninstaller | CI install, launch, reinstall and uninstall smoke test | Omarchy acceptance harness passed | Host-tested |
+| Native ELF inspection | Parser, strategy and failure-path unit tests | No broad third-party application matrix | Partial |
+| AppImage/JAR inspection and execution | Unit tests | Depends on host runtime and application libraries | Partial |
 | Debian .deb metadata inspection | Unit tests for archive/control parsing | No arbitrary-package acceptance claim | Partial |
-| RPM metadata inspection | Bounded parser tests for headers, dependency arrays and malformed inputs | No arbitrary-package acceptance claim | CI-covered |
-| Fedora rootless container lifecycle | Dedicated Ubuntu CI Podman test builds a local RPM, inspects it, installs it through DNF and executes its app | Manual host acceptance pending | CI-covered; host-pending |
-| Fedora registry and desktop launch | Real Fedora CI registers an installed RPM app, creates its desktop entry, executes the generated launcher and removes only owned assets | Manual desktop session acceptance pending | CI-covered; host-pending |
-| Fedora Wayland/PipeWire socket mounts | Real rootless Podman Fedora CI mounts dummy sockets, checks inode identity and mapped ownership | Real Fedora compositor/audio protocol test pending | Mount CI-covered; protocol host-pending |
-| Fedora RPM installation | DNF package installation tested in real Fedora container; local RPM copy/install covered by unit mocks | Arbitrary third-party RPM acceptance pending | Partial |
-| Rootless Debian container lifecycle | Dedicated Ubuntu CI job passed with rootless Podman | Manual target-host acceptance still pending | CI-covered; host-pending |
-| Debian/Ubuntu host | Ubuntu CI runner with rootless Podman lifecycle and socket-mount tests | Manual acceptance not recorded | CI-covered; manual host-pending |
-| Arch Linux userspace | Dedicated Arch container CI runs full lint/tests and queries the live pacman database | Does not validate the host kernel, Omarchy customizations, desktop session or host container engine | Userspace CI-covered; host-unverified |
-| Wayland forwarding | Ubuntu CI mounted a dummy Unix socket with rootless Podman and verified mapped ownership; no compositor protocol test | Real-host GUI smoke test pending | Mount CI-covered; GUI host-pending |
-| PipeWire forwarding | Ubuntu CI mounted a dummy Unix socket with rootless Podman and verified mapped ownership; no audio protocol test | Real-host audio smoke test pending | Mount CI-covered; audio host-pending |
+| Zstd Debian control archives | Unit tests; optional host `zstd` executable | Not separately exercised in Omarchy acceptance | Implemented; host zstd path unverified |
+| RPM metadata inspection | Bounded parser tests for headers, dependencies and malformed input | No arbitrary-package acceptance claim | CI/unit-covered |
+| Fedora rootless container lifecycle | Ubuntu CI with rootless Podman builds a local RPM, installs through DNF and executes it | No maintainer-host Fedora acceptance recorded | CI-covered; host-pending |
+| Fedora registry and desktop launch | Real Fedora CI registers an RPM app, launches generated desktop entry and removes owned assets | No manual Fedora desktop acceptance recorded | CI-covered; host-pending |
+| Rootless Debian container lifecycle | Dedicated Ubuntu CI job passed with rootless Podman | Not run on the recorded Omarchy host | CI-covered; host-pending |
+| Debian/Ubuntu host | Ubuntu CI runner with rootless Podman lifecycle and socket-mount tests | Manual host acceptance not recorded | CI-covered; host-pending |
+| Arch Linux userspace | Dedicated Arch container CI runs lint/tests and queries pacman inventory | Does not validate Omarchy host kernel/session/engine | Userspace CI-covered |
+| Arch/Omarchy host inventory | Gated host test validates OS family and read-only pacman inventory | Omarchy 4.5.0, kernel 7.2.15-4-omarchy, x86_64, Python 3.14.8; doctor findings empty; 1 host test passed | <strong>Host acceptance passed</strong> |
+| Full maintainer acceptance on Omarchy | CI covers Python 3.10–3.13 and Arch userspace separately | 219 passed, 17 skipped; user install/reinstall/uninstall passed | <strong>Host acceptance passed</strong> |
+| Wayland/PipeWire socket mounts | Ubuntu CI mounts dummy sockets and checks inode/ownership behavior | Real protocol connection not tested | Mount CI-covered; protocol pending |
+| Real GUI/audio application | No end-to-end third-party GUI/audio acceptance in standard CI | Not recorded | Pending |
 | X11 / PulseAudio / DBus / portals | Not implemented | Not tested | Unsupported |
 | Cross-architecture emulation | Not implemented | Not tested | Unsupported |
 
-## ELF dependency path handling
+## Recorded manual host acceptance
 
-A `DT_NEEDED` entry containing a slash is a pathname, not a library name to search through RPATH, RUNPATH, the linker cache or standard library directories. Absolute paths are inspected exactly as declared. The `$ORIGIN` and `${ORIGIN}` tokens are expanded relative to the absolute directory of the executable or shared object that declares the dependency. Relative slash-containing paths without a supported token, and paths containing unsupported dynamic tokens such as `$LIB` or `$PLATFORM`, remain unknown. The same rule applies to transitive dependencies. `$ORIGIN` in RPATH/RUNPATH entries is also expanded against the absolute declaring-object directory, even when DistroBridge was given a relative executable path. Secure-execution token restrictions and all loader-specific edge cases are not fully modelled.
+| Field | Result |
+|---|---|
+| Date | 2026-12-04 |
+| Distribution | Omarchy 4.5.0 (`ID=omarchy`) |
+| Kernel | `7.2.15-4-omarchy` |
+| Architecture | `x86_64` |
+| Python | `3.14.8` |
+| DistroBridge | `0.10.0` |
+| Host diagnostics | Correct distribution detection; `findings: []` |
+| General test suite | 219 passed, 17 skipped |
+| Explicit Arch/Omarchy host test | 1 passed |
+| User install lifecycle | Install, launch, reinstall and uninstall passed |
+| Acceptance harness | PASS |
+| Container engine | Not tested in this run |
+| Wayland/PipeWire protocol | Not tested in this run |
+
+The run used `./scripts/acceptance.sh --arch-host`. The harness reports host information, runs the full test suite, verifies a temporary user-scoped installation lifecycle, and then runs the explicitly gated host inventory test. The host test checks Arch-family identity and queries pacman read-only. It does not install host packages, refresh repositories, create containers or change desktop integration. The 17 skips include opt-in integrations and tests gated for other CI/host environments; the dedicated host test was then executed and passed separately.
 
 ## Host acceptance procedure
 
-On each target host:
+For a local development environment:
 
-1. Install DistroBridge development dependencies from the repository instructions.
-2. On Arch Linux or Omarchy, run ./scripts/acceptance.sh --arch-host to verify the actual host identity and live read-only pacman inventory. This does not install packages or create containers.
-3. Run ./scripts/acceptance.sh.
-3. Run ./scripts/acceptance.sh --real-container on a host with rootless Podman or Docker. This may download debian:stable-slim and creates/removes temporary test containers.
-4. Run ./scripts/acceptance.sh --real-fedora on a host with rootless Podman. This downloads Fedora 45, installs `hello` with DNF, executes it as an unprivileged user and removes the container.
-5. On an active Wayland + PipeWire desktop with rootless Podman and network access, run ./scripts/acceptance.sh --real-desktop for Debian and ./scripts/acceptance.sh --real-fedora-desktop for Fedora. These install client utilities in disposable containers and test real protocol connections.
-7. Record distribution name/version, kernel, Python version, container engine/version, and exact pass/fail output below.
-8. Repeat after a clean install and after upgrading an existing user installation.
+1. Create a virtual environment and install development dependencies:
+   ```bash
+   python3 -m venv .venv
+   .venv/bin/python -m pip install -e '.[dev]'
+   ```
+2. Run the general acceptance harness:
+   ```bash
+   PATH="$PWD/.venv/bin:$PATH" ./scripts/acceptance.sh
+   ```
+3. On Arch Linux or Omarchy, run:
+   ```bash
+   PATH="$PWD/.venv/bin:$PATH" ./scripts/acceptance.sh --arch-host
+   ```
+4. For opt-in container and desktop tests, read the side-effect notes below before running them.
 
-## Host result log
+## Opt-in integration test side effects
 
-Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman Debian lifecycle and dummy Wayland/PipeWire socket-mount tests for both Debian and Fedora environments. These tests validate mount and UID behavior, not an actual compositor or audio stream. No manually verified Arch/Omarchy or Debian/Ubuntu host results are currently recorded. The real desktop protocol harness is available but has not yet been run on a maintainer host.
+- `--real-container`: may download `debian:stable-slim`; creates and removes temporary rootless containers.
+- `--real-fedora`: may download Fedora 45; creates a temporary rootless Podman container, builds/installs a local test RPM with DNF, runs its executable and removes the container. Requires `slirp4netns`.
+- `--real-desktop`: installs test client utilities in a temporary Debian container and exposes the selected Wayland/PipeWire sockets to it. Requires a trusted active desktop session, rootless Podman and network access.
+- `--real-fedora-desktop`: performs the corresponding Fedora protocol test; requires a trusted active desktop session, rootless Podman and network access.
 
-| Host | Distribution/version | Kernel | Engine/version | Acceptance result | Date |
-|---|---|---|---|---|---|
-| Arch/Omarchy | Not tested | — | — | Pending | — |
-| Debian/Ubuntu | Not tested (CI runner is not a manual host acceptance) | — | — | Pending | — |
+These modes are opt-in and are not part of the read-only `--arch-host` check. A real socket test gives the temporary application access to the corresponding user session service. Only run these tests when you trust the test image and understand the exposure.
 
-## Support boundaries
+## ELF dependency path handling
 
-ELF inspection compares each resolved dependency's required non-weak symbol-version names with the definitions exported by the selected host library file. A missing required version recommends a compatible userspace; incomplete `readelf` evidence remains unknown. This check does not prove symbol-level function compatibility or reproduce every dynamic-loader search rule.
+A `DT_NEEDED` entry containing a slash is a pathname, not a library name to search through RPATH, RUNPATH, the linker cache or standard library directories. Absolute paths are inspected exactly as declared. The `$ORIGIN` and `${ORIGIN}` tokens are expanded relative to the absolute directory of the executable or shared object that declares the dependency. Relative slash-containing paths without a supported token, and paths containing unsupported dynamic tokens such as `$LIB` or `$PLATFORM`, remain unknown. The same rule applies to transitive dependencies. Secure-execution token restrictions and all loader-specific edge cases are not fully modelled.
 
-Debian version relations are evaluated with dpkg-compatible ordering only when the host inventory comes from `dpkg-query`. This verifies the declared version predicate, not binary ABI compatibility. Arch/pacman versions are never compared directly with Debian package versions.
+## Compatibility decision boundaries
+
+- `native`: supported metadata checks found no known incompatibility; this is not a runtime guarantee.
+- `container`: a matching userspace may resolve a userspace dependency/interpreter mismatch; APT/DNF and runtime acceptance remain authoritative.
+- `blocked`: the host cannot satisfy an architecture or declared CPU ISA requirement. A normal userspace container cannot fix this.
+- `unknown`: evidence is missing, incomplete, unsupported or ambiguous. Unknown must never be promoted to native.
+
+ELF inspection compares each resolved dependency's required non-weak symbol-version names with the definitions exported by the selected library file. Missing required versions can recommend a compatible userspace; incomplete evidence remains unknown. This does not prove symbol-level function compatibility.
+
+Debian version relations use dpkg-compatible ordering only when the host inventory comes from `dpkg-query`. This verifies the declared version predicate, not binary ABI compatibility. Arch/pacman versions are never compared directly with Debian package version constraints. Package-name mappings are candidates, not ABI proof.
+
+## Supported userspaces and security boundaries
 
 - Debian stable-slim and Fedora 45 are the managed container userspaces.
 - Rootless Podman plus `slirp4netns` is required for Fedora; rootless Docker is supported only for Debian.
-- Containers share the host kernel and are not a complete security boundary.
-- Native ELF checks do not prove symbol-version compatibility, runtime dlopen behavior, or every environment-dependent library requirement.
-- Debian dependency version predicates can be checked against Debian-family host package versions; this does not prove ABI compatibility or complete dependency satisfiability. Arch package versions remain unknown against Debian predicates.
-- Package-name mappings are candidates, not ABI proof.
-- Wayland and PipeWire forwarding require rootless Podman and explicit environment-creation flags for Debian and Fedora. Real-host GUI/audio smoke tests are still required before v1.0. X11, PulseAudio, DBus, portals, clipboard and GPU acceleration are unsupported.
-
-
-## CPU instruction-set compatibility
-
-ELF GNU property notes declaring x86-64-v2, v3 or v4 requirements are compared with effective flags exposed by Linux `/proc/cpuinfo`. A missing required feature blocks native execution. A Debian/Fedora userspace container shares the host CPU and cannot repair an unsupported instruction-set requirement. Missing CPU evidence remains unknown; this check applies only to x86-64 GNU property declarations.
-
-
-## Transitive ELF dependency closure
-
-ELF inspection walks declared `DT_NEEDED` dependencies of resolved shared libraries using bounded `readelf -d` calls. It deduplicates cycles and limits traversal to 256 library nodes and eight dependency levels. Missing transitive libraries recommend an isolated userspace; incomplete evidence remains unknown. This is a conservative approximation, not a complete reimplementation of the dynamic loader: `LD_LIBRARY_PATH`, secure-execution rules, audit modules, dlopen and every RPATH/RUNPATH inheritance case are not modeled.
-
-
-## ELF program interpreter
-
-For dynamically linked ELF executables, the requested `PT_INTERP` path is checked for existence and its ELF class, endianness and machine are compared with the application. A missing or incompatible interpreter recommends a matching userspace; unreadable metadata remains unknown. This does not prove the interpreter's runtime behavior or its own complete dependency closure.
-
-
-## Structured ELF preflight output
-
-The ELF strategy report exposes separate checks for architecture, CPU ISA, program interpreter, direct libraries, transitive libraries and symbol versions. Each check uses `pass`, `fail`, `unknown` or `not_applicable`. The overall strategy remains conservative: unknown evidence cannot be promoted to a native recommendation. These check statuses describe inspected metadata, not a guarantee of successful application execution.
-
-
-Transitive library symbol-version requirements are also compared with the selected dependency's exported version definitions. The traversal has a 30-second budget in addition to per-command timeouts and graph-size limits. Missing versions recommend a compatible userspace; incomplete evidence remains unknown.
-
-## ELF loader search-path fidelity
-
-The metadata resolver now follows these modeled precedence rules for declared DT_NEEDED entries:
-
-- DT_RUNPATH supersedes DT_RPATH on the same ELF object.
-- An object's DT_RUNPATH is used for its direct dependencies only; it is not propagated to grandchildren.
-- DT_RPATH is propagated through the inspected dependency chain when that object has no DT_RUNPATH.
-- The modeled filesystem search then checks the linker cache and standard library directories.
-
-This remains an approximation, not a reproduction of the glibc dynamic loader. LD_LIBRARY_PATH, secure-execution behavior, loader namespaces, hardware-capability directories, audit modules, dlopen, and distribution-specific linker configuration are not fully modeled. A resolved metadata graph is not proof that the application will load successfully at runtime. When these conditions matter, use the matching userspace and validate with an approved runtime test.
+- Containers share the host kernel and CPU; they are not virtual machines or complete hostile-code sandboxes.
+- Native ELF checks do not prove runtime `dlopen` behavior or every environment-dependent library requirement.
+- ELF dependency traversal is bounded (256 nodes, eight levels and a shared time budget) and models selected RPATH/RUNPATH rules. It does not reproduce every glibc loader behavior, `LD_LIBRARY_PATH`, secure-execution rules, namespaces, audit modules, hardware-capability directories or distribution-specific linker configuration.
+- Wayland and PipeWire forwarding requires rootless Podman and explicit environment-creation flags for Debian and Fedora. X11, PulseAudio, DBus, portals, clipboard and GPU acceleration are unsupported.
+- Applications needing kernel modules, host drivers, privileged services or special hardware access may not work in a container.
