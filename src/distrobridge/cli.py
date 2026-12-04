@@ -26,7 +26,7 @@ from distrobridge.apps import (
     remove_application,
 )
 from distrobridge.backends import select_backend
-from distrobridge.compatibility import analyze_debian_package, report_dict
+from distrobridge.compatibility import analyze_debian_package, analyze_rpm_architecture, report_dict
 from distrobridge.containers import (
     create_environment,
     detect_container_engine,
@@ -38,6 +38,14 @@ from distrobridge.containers import (
     run_application,
 )
 from distrobridge.debian import inspect_deb, package_dict
+from distrobridge.rpm import inspect_rpm, package_dict as rpm_package_dict
+from distrobridge.fedora import (
+    DEFAULT_FEDORA_IMAGE,
+    create_fedora_environment,
+    install_rpm,
+    rpm_package_executables,
+    run_fedora_application,
+)
 from distrobridge.dependency_resolution import (
     MAPPING_VERSION,
     analyze_debian_dependencies,
@@ -88,6 +96,25 @@ def _parser() -> argparse.ArgumentParser:
     install.add_argument("--environment", default="debian-stable")
     install.add_argument("--image", default="docker.io/library/debian:stable-slim")
     install.add_argument("--yes", action="store_true", help="Approve container creation and package installation")
+
+    fedora = sub.add_parser("fedora", help="Manage isolated Fedora RPM environments")
+    fedora_sub = fedora.add_subparsers(dest="fedora_action", required=True)
+    fedora_create = fedora_sub.add_parser("create", help="Create a rootless Fedora environment")
+    fedora_create.add_argument("name")
+    fedora_create.add_argument("--image", default=DEFAULT_FEDORA_IMAGE)
+    fedora_create.add_argument("--yes", action="store_true")
+    fedora_install = fedora_sub.add_parser("install", help="Install an RPM inside Fedora")
+    fedora_install.add_argument("path", type=Path)
+    fedora_install.add_argument("--environment", default="fedora-rpm")
+    fedora_install.add_argument("--image", default=DEFAULT_FEDORA_IMAGE)
+    fedora_install.add_argument("--yes", action="store_true")
+    fedora_run = fedora_sub.add_parser("run", help="Run an app inside a Fedora environment")
+    fedora_run.add_argument("--environment", required=True)
+    fedora_run.add_argument("--command", required=True)
+    fedora_run.add_argument("app_args", nargs=argparse.REMAINDER)
+    fedora_remove = fedora_sub.add_parser("remove", help="Delete a Fedora environment and its packages")
+    fedora_remove.add_argument("name")
+    fedora_remove.add_argument("--yes", action="store_true")
 
     apps = sub.add_parser("apps", help="Manage registered applications and desktop launchers")
     apps_sub = apps.add_subparsers(dest="apps_action", required=True)
@@ -213,6 +240,8 @@ def main(argv: list[str] | None = None) -> int:
             detection = detect_file(args.path)
             if detection.format == "deb":
                 data = package_dict(inspect_deb(args.path))
+            elif detection.format == "rpm":
+                data = rpm_package_dict(inspect_rpm(args.path))
             elif detection.format == "jar":
                 data = as_dict(inspect_jar(args.path))
             elif detection.format in {"elf", "appimage"}:
@@ -233,6 +262,13 @@ def main(argv: list[str] | None = None) -> int:
                     "strategy": strategy_dict(strategy),
                     "mapping_version": MAPPING_VERSION,
                     "package": package_dict(package),
+                }
+            elif detection.format == "rpm":
+                package = inspect_rpm(args.path)
+                result = {
+                    "backend": asdict(select_backend(args.path)),
+                    "compatibility": analyze_rpm_architecture(package),
+                    "package": rpm_package_dict(package),
                 }
             elif detection.format in {"elf", "appimage"}:
                 result = {
@@ -361,6 +397,42 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "environments":
             environments = list_environments(_container_engine())
             print(json.dumps([asdict(item) for item in environments], indent=2))
+
+        elif args.command == "fedora":
+            engine = _container_engine()
+            if args.fedora_action == "create":
+                if not _approve(f"Create/start Fedora environment {args.name!r} using {args.image!r}? This uses rootless Podman and may download an image.", args.yes):
+                    return 1
+                result = create_fedora_environment(engine, args.name, args.image, approved=True)
+                print(json.dumps(asdict(result), indent=2))
+            elif args.fedora_action == "install":
+                package = inspect_rpm(args.path)
+                compatibility = analyze_rpm_architecture(package)
+                if not compatibility["architecture_compatible"]:
+                    raise RuntimeError("RPM architecture is incompatible with the host; refusing installation.")
+                if not _approve(f"Create/start Fedora environment {args.environment!r}, pull {args.image!r} if missing, and install {package.name}-{package.version}-{package.release} inside it?", args.yes):
+                    return 1
+                environment = create_fedora_environment(engine, args.environment, args.image, approved=True)
+                install_rpm(engine, environment.container_name, args.path, approved=True)
+                candidates = rpm_package_executables(engine, environment.container_name, package.name)
+                print(json.dumps({
+                    "environment": asdict(environment),
+                    "installed_package": package.name,
+                    "version": package.version,
+                    "release": package.release,
+                    "executable_candidates": candidates,
+                    "next_step": f"distrobridge fedora run --environment {args.environment} --command /path/to/executable" if candidates else "No executable candidates found; inspect package contents manually.",
+                }, indent=2))
+            elif args.fedora_action == "run":
+                app_args = args.app_args[1:] if args.app_args[:1] == ["--"] else args.app_args
+                return run_fedora_application(
+                    engine, environment_container_name(args.environment), args.command, app_args,
+                )
+            elif args.fedora_action == "remove":
+                if not _approve(f"Remove Fedora environment {args.name!r} and permanently delete its installed packages?", args.yes):
+                    return 1
+                remove_environment(engine, args.name, approved=True)
+                print(f"Removed Fedora environment: {args.name}")
 
         elif args.command == "environment":
             engine = _container_engine()
