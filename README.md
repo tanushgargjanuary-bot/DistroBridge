@@ -87,6 +87,7 @@ Containers are not a complete security boundary for hostile software. Do not run
 ## Known limitations
 
 - Dependency expressions are parsed, but full Debian version comparison and dependency satisfiability are delegated to APT.
+- The control archive parser currently supports gzip, xz and bzip2 compression; zstd-compressed control archives are not yet supported.
 - The initial environment is Debian stable-slim; arbitrary distributions and cross-architecture emulation are not supported.
 - GUI applications need display/audio integration, which is intentionally not enabled automatically.
 - Applications that need kernel modules, host drivers, privileged services, or special hardware access may not work in a container.
