@@ -104,11 +104,15 @@ def _parser() -> argparse.ArgumentParser:
     fedora_create = fedora_sub.add_parser("create", help="Create a rootless Fedora environment")
     fedora_create.add_argument("name")
     fedora_create.add_argument("--image", default=DEFAULT_FEDORA_IMAGE)
+    fedora_create.add_argument("--wayland", action="store_true", default=None)
+    fedora_create.add_argument("--pipewire", action="store_true", default=None)
     fedora_create.add_argument("--yes", action="store_true")
     fedora_install = fedora_sub.add_parser("install", help="Install an RPM inside Fedora")
     fedora_install.add_argument("path", type=Path)
     fedora_install.add_argument("--environment", default="fedora-rpm")
     fedora_install.add_argument("--image", default=DEFAULT_FEDORA_IMAGE)
+    fedora_install.add_argument("--wayland", action="store_true", default=None)
+    fedora_install.add_argument("--pipewire", action="store_true", default=None)
     fedora_install.add_argument("--yes", action="store_true")
     fedora_run = fedora_sub.add_parser("run", help="Run an app inside a Fedora environment")
     fedora_run.add_argument("--environment", required=True)
@@ -409,7 +413,10 @@ def main(argv: list[str] | None = None) -> int:
             if args.fedora_action == "create":
                 if not _approve(f"Create/start Fedora environment {args.name!r} using {args.image!r}? This uses rootless Podman and may download an image.", args.yes):
                     return 1
-                result = create_fedora_environment(engine, args.name, args.image, approved=True)
+                result = create_fedora_environment(
+                    engine, args.name, args.image, approved=True,
+                    wayland=args.wayland, pipewire=args.pipewire,
+                )
                 print(json.dumps(asdict(result), indent=2))
             elif args.fedora_action == "install":
                 package = inspect_rpm(args.path)
@@ -418,7 +425,10 @@ def main(argv: list[str] | None = None) -> int:
                     raise RuntimeError("RPM architecture is incompatible with the host; refusing installation.")
                 if not _approve(f"Create/start Fedora environment {args.environment!r}, pull {args.image!r} if missing, and install {package.name}-{package.version}-{package.release} inside it?", args.yes):
                     return 1
-                environment = create_fedora_environment(engine, args.environment, args.image, approved=True)
+                environment = create_fedora_environment(
+                    engine, args.environment, args.image, approved=True,
+                    wayland=args.wayland, pipewire=args.pipewire,
+                )
                 install_rpm(engine, environment.container_name, args.path, approved=True)
                 candidates = rpm_package_executables(engine, environment.container_name, package.name)
                 print(json.dumps({
