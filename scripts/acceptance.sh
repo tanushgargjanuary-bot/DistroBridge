@@ -4,7 +4,7 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 REAL_CONTAINER=0
-case "\${1-}" in
+case "${1-}" in
   "") ;;
   --real-container) REAL_CONTAINER=1 ;;
   -h|--help)
@@ -40,7 +40,7 @@ printf '%s\n' "== Test suite =="
 python3 -m pytest -q
 
 printf '%s\n' "== User installation =="
-TMP_ROOT=$(mktemp -d "\${TMPDIR:-/tmp}/distrobridge-acceptance.XXXXXX")
+TMP_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/distrobridge-acceptance.XXXXXX")
 cleanup() {
   DISTROBRIDGE_PREFIX="$TMP_ROOT/prefix" sh ./uninstall.sh >/dev/null 2>&1 || true
   rm -rf "$TMP_ROOT"
