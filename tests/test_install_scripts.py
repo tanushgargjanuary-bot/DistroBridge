@@ -34,7 +34,7 @@ def test_user_install_launch_and_uninstall(tmp_path):
         timeout=15, check=False,
     )
     assert version.returncode == 0
-    assert "DistroBridge 0.10.0" in version.stdout
+    assert "DistroBridge 0.11.0" in version.stdout
 
     # Reinstallation is supported and keeps the launcher functional.
     repeated = _run("install.sh", prefix)
