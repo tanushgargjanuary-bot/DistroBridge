@@ -1,11 +1,17 @@
 """Structured, read-only diagnostics and explicitly approved safe repairs."""
 from __future__ import annotations
 
+import re
 import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from distrobridge.containers import detect_container_engine, environment_container_name
+from distrobridge.containers import (
+    _container,
+    _inspect,
+    detect_container_engine,
+    environment_container_name,
+)
 from distrobridge.detection import detect_file
 from distrobridge.inspection import inspect_elf, inspect_jar
 from distrobridge.registry import Application, load_registry
@@ -152,47 +158,87 @@ def diagnose_application(app: Application) -> list[Finding]:
                 (), action="Configure rootless Podman or rootless Docker; DistroBridge will not use a rootful daemon.",
             ))
             return findings
+        family = app.environment_family or "debian"
+        if family not in {"debian", "fedora"}:
+            findings.append(_finding(
+                "CONTAINER_FAMILY_UNSUPPORTED", "error", subject,
+                f"The registered environment family {family!r} is unsupported.",
+                (family,), action="Re-register the application against a supported environment.",
+            ))
+            return findings
+        if family == "fedora" and engine.kind != "podman":
+            findings.append(_finding(
+                "FEDORA_REQUIRES_PODMAN", "error", subject,
+                "Fedora applications require a rootless Podman environment.",
+                (engine.kind,), action="Configure rootless Podman and retry.",
+            ))
+            return findings
         container_name = environment_container_name(app.environment or "")
         try:
-            result = subprocess.run(
-                [engine.command, "inspect", "--format", "{{.State.Running}}", container_name],
-                capture_output=True, text=True, check=False, timeout=12,
-            )
-            if result.returncode != 0:
+            image = _inspect(engine, container_name, "{{.Config.Image}}")
+            if image is None:
                 findings.append(_finding(
                     "CONTAINER_ENVIRONMENT_MISSING", "error", subject,
                     "The registered container environment does not exist or cannot be inspected.",
                     (container_name,), action="Recreate the environment after confirming that its data is no longer needed.",
                 ))
-            elif result.stdout.strip().lower() != "true":
+                return findings
+            label = _inspect(
+                engine, container_name, '{{index .Config.Labels "io.distrobridge.family"}}',
+            )
+            if family == "fedora" and label != "fedora":
+                findings.append(_finding(
+                    "CONTAINER_FAMILY_MISMATCH", "error", subject,
+                    "The registered application expects Fedora, but the container ownership label does not match.",
+                    (container_name, str(label)), action="Use the correct Fedora environment or re-register the application.",
+                ))
+                return findings
+            if family == "debian" and label not in (None, "", "<no value>", "debian"):
+                findings.append(_finding(
+                    "CONTAINER_FAMILY_MISMATCH", "error", subject,
+                    "The registered application expects Debian, but the container ownership label does not match.",
+                    (container_name, str(label)), action="Use the correct Debian environment or re-register the application.",
+                ))
+                return findings
+            state = _inspect(engine, container_name, "{{.State.Running}}")
+            if state is None:
+                findings.append(_finding(
+                    "CONTAINER_ENVIRONMENT_MISSING", "error", subject,
+                    "The registered container environment cannot be inspected.",
+                    (container_name,), action="Check the rootless container engine.",
+                ))
+                return findings
+            if state.lower() != "true":
                 findings.append(_finding(
                     "CONTAINER_ENVIRONMENT_STOPPED", "warning", subject,
                     "The registered container environment exists but is stopped.",
                     (container_name,), action="Start the environment using the approved environment create command.",
                 ))
-            else:
-                release = subprocess.run(
-                    [engine.command, "exec", container_name, "cat", "/etc/os-release"],
-                    capture_output=True, text=True, check=False, timeout=12,
-                )
-                if release.returncode != 0 or "ID=debian" not in release.stdout:
-                    findings.append(_finding(
-                        "CONTAINER_NOT_DEBIAN", "error", subject,
-                        "The environment does not report a Debian userspace.",
-                        (container_name,), action="Do not install or launch through this environment; inspect or recreate it.",
-                    ))
-                else:
-                    executable = subprocess.run(
-                        [engine.command, "exec", container_name, "test", "-x", app.executable or ""],
-                        capture_output=True, text=True, check=False, timeout=12,
-                    )
-                    if executable.returncode != 0:
-                        findings.append(_finding(
-                            "CONTAINER_EXECUTABLE_MISSING", "error", subject,
-                            "The registered executable is not present or executable in the container.",
-                            (app.executable or "",), action="Install the application package in this environment or correct the executable path.",
-                        ))
-        except (OSError, subprocess.TimeoutExpired) as exc:
+                return findings
+            release = _container(
+                engine, "exec", container_name, "cat", "/etc/os-release", timeout=12,
+            )
+            expected_id = "fedora" if family == "fedora" else "debian"
+            if release.returncode != 0 or not re.search(
+                rf"(?m)^ID={expected_id}$", release.stdout,
+            ):
+                findings.append(_finding(
+                    "CONTAINER_FAMILY_MISMATCH", "error", subject,
+                    f"The environment does not report the expected {expected_id.title()} userspace.",
+                    (container_name,), action="Do not launch through this environment; inspect or recreate it.",
+                ))
+                return findings
+            executable = _container(
+                engine, "exec", container_name, "test", "-x", app.executable or "",
+                timeout=12,
+            )
+            if executable.returncode != 0:
+                findings.append(_finding(
+                    "CONTAINER_EXECUTABLE_MISSING", "error", subject,
+                    f"The registered executable is not present or executable in the {expected_id.title()} container.",
+                    (app.executable or "",), action="Install the application package in this environment or correct the executable path.",
+                ))
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
             findings.append(_finding(
                 "CONTAINER_DIAGNOSTIC_FAILED", "warning", subject,
                 "The container environment could not be checked completely.",
