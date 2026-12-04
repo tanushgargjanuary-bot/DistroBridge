@@ -25,6 +25,9 @@ def _validate_fedora_engine(engine: ContainerEngine) -> None:
 
 
 def _assert_fedora(engine: ContainerEngine, container_name: str) -> None:
+    family = _inspect(engine, container_name, '{{index .Config.Labels "io.distrobridge.family"}}')
+    if family != "fedora":
+        raise RuntimeError("Selected container is not a DistroBridge Fedora environment")
     result = _container(engine, "exec", container_name, "cat", "/etc/os-release", timeout=15)
     if result.returncode != 0 or not re.search(r"(?m)^ID=fedora$", result.stdout):
         raise RuntimeError("Selected environment is not a Fedora userspace; refusing RPM operations")
@@ -52,7 +55,7 @@ def create_fedora_environment(
                 raise RuntimeError(started.stderr.strip() or "Could not start Fedora environment")
         existing_image = _inspect(engine, container_name, "{{.Config.Image}}") or image
         _assert_fedora(engine, container_name)
-        return Environment(name, container_name, existing_image, True)
+        return Environment(name, container_name, existing_image, True, family="fedora")
 
     args = [
         "run", "--detach", "--name", container_name, "--hostname", container_name,
@@ -71,7 +74,7 @@ def create_fedora_environment(
     except (RuntimeError, OSError, subprocess.SubprocessError):
         _container(engine, "rm", "--force", container_name, timeout=60)
         raise
-    return Environment(name, container_name, image, True)
+    return Environment(name, container_name, image, True, family="fedora")
 
 
 def install_rpm(
