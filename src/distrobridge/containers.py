@@ -223,6 +223,7 @@ def run_application(
         or ".." in Path(executable).parts
     ):
         raise ValueError("Application executable must be an absolute path inside an allowed application directory")
+    _assert_debian(engine, container_name)
     command = ["exec", "--user", "65534:65534"]
     if working_directory is not None:
         if not working_directory.startswith("/") or ".." in Path(working_directory).parts:
