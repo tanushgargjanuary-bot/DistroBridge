@@ -52,7 +52,7 @@ def _parser() -> argparse.ArgumentParser:
     inspect = sub.add_parser("inspect", help="Inspect application metadata without executing it")
     inspect.add_argument("path", type=Path)
 
-    compatibility = sub.add_parser("compatibility", help="Analyze a Debian package for this host")
+    compatibility = sub.add_parser("compatibility", help="Analyze dependency evidence and execution strategy")
     compatibility.add_argument("path", type=Path)
 
     java = sub.add_parser("runtimes", help="List installed Java runtimes")
