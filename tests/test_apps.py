@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from pathlib import Path
 
 from distrobridge import apps
 from distrobridge.containers import ContainerEngine
@@ -71,6 +72,14 @@ def test_container_registration_cli_requires_and_accepts_approval(tmp_path, monk
     from distrobridge.cli import main
     from distrobridge.registry import get_application
 
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: engine)
+    monkeypatch.setattr(
+        apps, "_inspect",
+        lambda engine_arg, container, template: (
+            "debian:stable-slim" if template == "{{.Config.Image}}" else "debian"
+        ),
+    )
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     command = [
         "apps", "register", "--id", "terminal-demo", "--name", "Terminal Demo",
