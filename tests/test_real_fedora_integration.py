@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from distrobridge.app_diagnostics import diagnose_application
+from distrobridge.apps import install_app_desktop, launch_application, register_fedora, remove_application
 from distrobridge.containers import detect_container_engine
 from distrobridge.fedora import (
     _container,
@@ -23,7 +25,7 @@ from distrobridge.rpm import inspect_rpm
     os.environ.get("DISTROBRIDGE_REAL_FEDORA_TESTS") != "1",
     reason="Set DISTROBRIDGE_REAL_FEDORA_TESTS=1 to run real Fedora container tests",
 )
-def test_real_rootless_fedora_build_inspect_install_and_execute_rpm():
+def test_real_rootless_fedora_build_inspect_install_and_execute_rpm(tmp_path, monkeypatch):
     engine = detect_container_engine()
     if engine is None:
         pytest.fail("Real Fedora testing requested but no rootless container engine is available")
@@ -95,6 +97,26 @@ def test_real_rootless_fedora_build_inspect_install_and_execute_rpm():
             assert run_fedora_application(
                 engine, environment.container_name, candidates[0],
             ) == 0
+
+            monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+            registered = register_fedora(
+                "rpm-smoke-app", "RPM Smoke App", name, candidates[0],
+            )
+            assert registered.backend == "fedora"
+            assert launch_application("rpm-smoke-app") == 0
+
+            desktop_app = install_app_desktop("rpm-smoke-app")
+            assert desktop_app.desktop_entry
+            assert Path(desktop_app.desktop_entry).is_file()
+            findings = diagnose_application(desktop_app)
+            assert not any(
+                finding.code.startswith("FEDORA_")
+                or finding.code == "WORKING_DIRECTORY_MISSING"
+                for finding in findings
+            )
+
+            remove_application("rpm-smoke-app")
+            assert not Path(desktop_app.desktop_entry).exists()
     finally:
         if environment is not None:
             remove_fedora_environment(engine, name, approved=True)
