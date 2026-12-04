@@ -37,4 +37,6 @@
 - **Changes:** Add an Arch Linux container job that installs the current Arch Python toolchain, runs Ruff and the full test suite, then queries the live pacman database through `collect_host_inventory`.
 - **Safety:** The integration test is explicitly gated to the Arch CI job. Package installation occurs only inside the disposable CI container. No host package database is changed.
 - **Limitations:** Arch userspace CI does not validate the host kernel, Omarchy customizations, host compositor/audio protocols or host container engine.
-- **Validation:** Pending CI.
+- **Validation:** Arch Linux container CI passed on the current Arch Python, including Ruff, the full suite and live `pacman -Q` inventory. Python 3.10–3.13 matrix and rootless Debian/Fedora Podman jobs also passed.
+- **Additional defect fixed:** The new environment exposed that unsafe working-directory validation occurred after Podman inspection. Validation now runs before any container command; a regression test asserts no engine call occurs for invalid input.
+- **Result:** Merged as PR #28. Manual Omarchy acceptance remains outstanding.
