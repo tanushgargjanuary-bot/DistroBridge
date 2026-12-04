@@ -44,7 +44,7 @@ def test_directory_rejected(tmp_path: Path) -> None:
 
 def test_detect_rpm(tmp_path: Path) -> None:
     package = tmp_path / "sample.rpm"
-    package.write_bytes(b"\\xed\\xab\\xee\\xdb" + b"0" * 60)
+    package.write_bytes(b"\xed\xab\xee\xdb" + b"0" * 60)
     assert detect_file(package).format == "rpm"
 
 
