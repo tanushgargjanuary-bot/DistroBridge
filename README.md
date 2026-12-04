@@ -2,25 +2,29 @@
 
 **An intelligent cross-distribution Linux application compatibility manager.**
 
-DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. Container-based compatibility for foreign distribution packages is a later phase; this phase does not claim that every Linux binary is portable.
+DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian package needs a Debian userspace, DistroBridge can use an isolated rootless container instead of modifying the host distribution.
 
-> **Status: early development.** Phase 2 adds read-only metadata inspection and native JAR, AppImage and ELF execution planning. Execution is always an explicit user command. No package installation, container creation, or automatic host modification occurs.
+> **Status: early development.** Phase 3 adds read-only Debian package inspection, dependency-expression parsing, compatibility analysis, and an approval-gated rootless Debian container workflow. GUI integration and complete dependency satisfiability analysis are not implemented.
 
-## Phase 2 capabilities
+## Capabilities
 
-- Standard-library-only runtime CLI (argparse); no Typer or Rich runtime dependencies
-- Java runtime discovery, version parsing, JAR manifest inspection and java -jar execution
-- ELF class, endianness, machine, interpreter and shared-library metadata inspection via readelf
+- Standard-library-only runtime CLI; no Typer or Rich runtime dependencies
+- Java runtime discovery, JAR manifest inspection and Java execution
+- ELF metadata inspection using readelf; never uses ldd on untrusted files
 - AppImage signature checks and native execution planning
-- Unified inspect → plan → explicit run pipeline
-- Optional JSON config for Java paths and preferred Java major version
-- Safe subprocess argument arrays; no shell invocation, ldd, or automatic privilege escalation
+- Debian .deb control metadata inspection without extracting package payloads
+- Debian dependency groups, alternatives, version constraints, architecture qualifiers and build profiles
+- Rootless Podman (preferred) or rootless Docker detection
+- Persistent Debian stable-slim environments with explicit create/install/remove approval
+- Package installation and terminal application execution inside the container
+- Host package databases and libraries are not modified by Debian package installation
 
 ## Requirements
 
 - Linux and Python 3.10+
-- readelf (from binutils) recommended for ELF dependency inspection; inspection degrades explicitly when unavailable
+- readelf from binutils recommended for ELF dependency inspection
 - Java runtime only for running JAR applications
+- Rootless Podman (preferred) or rootless Docker for Debian compatibility
 
 ## Run from a checkout
 
@@ -29,35 +33,65 @@ git clone https://github.com/tanushgargjanuary-bot/DistroBridge.git
 cd DistroBridge
 ./bin/distrobridge --help
 ./bin/distrobridge doctor
-./bin/distrobridge detect ~/Downloads/application.jar
-./bin/distrobridge inspect ~/Downloads/application.jar
-./bin/distrobridge runtimes
-./bin/distrobridge run --plan-only ~/Downloads/application.jar
-./bin/distrobridge run ~/Downloads/application.jar
 ~~~
 
-The launcher uses the system Python and repository source directly. No virtual environment, pip install, or PYTHONPATH setup is required. You can also run PYTHONPATH=src python3 -m distrobridge.
+The launcher uses system Python directly. No virtual environment, pip install, or PYTHONPATH setup is required.
 
-## Configuration
+## Debian package workflow
 
-Optional configuration file: XDG_CONFIG_HOME/distrobridge/config.json, or ~/.config/distrobridge/config.json when XDG_CONFIG_HOME is unset.
+Inspect a package without installing or extracting its payload:
 
-~~~json
-{
-  "java_paths": ["/opt/jdk-21/bin/java"],
-  "preferred_java_major": 21
-}
+~~~bash
+./bin/distrobridge detect ./application.deb
+./bin/distrobridge inspect ./application.deb
+./bin/distrobridge compatibility ./application.deb
 ~~~
 
-The config is optional. Invalid config is reported rather than silently ignored. java_paths adds explicit runtime candidates; preferred_java_major selects that major when found.
+Create a persistent isolated Debian environment:
 
-## Safety model
+~~~bash
+./bin/distrobridge environment create debian-stable
+./bin/distrobridge environments
+~~~
 
-- detect and inspect never execute the inspected file.
-- ELF metadata uses readelf; DistroBridge deliberately does not use ldd on untrusted binaries.
-- run is the explicit execution boundary. It never invokes a shell or uses sudo.
-- DistroBridge does not silently install runtimes, change permissions, or modify host packages.
-- Inspecting ELF dependencies is not proof of runtime compatibility. Library search paths, symbol versions, glibc, drivers and services can still cause failures.
+Install a package. DistroBridge asks for approval before pulling an image, creating/starting a container, updating APT, or installing the package:
+
+~~~bash
+./bin/distrobridge install ./application.deb
+~~~
+
+Use --yes only when explicitly approving those actions. After installation, DistroBridge reports executable candidates. Select the correct application executable and run it:
+
+~~~bash
+./bin/distrobridge run --environment debian-stable --command /usr/bin/example-app
+~~~
+
+Remove an environment and all packages/files stored inside it:
+
+~~~bash
+./bin/distrobridge environment remove debian-stable
+~~~
+
+## Container security model
+
+- Only rootless Podman or rootless Docker is accepted. Rootful daemons are rejected.
+- Containers are not privileged; all Linux capabilities are dropped and no-new-privileges is enabled.
+- No host root filesystem or broad host directory mounts are added.
+- A Debian environment has bridge networking so APT can retrieve packages. This is an explicit network-enabled environment, not an offline sandbox.
+- Package inspection reads only the control archive. It does not extract or execute package payloads or maintainer scripts on the host.
+- Package installation runs inside the Debian container after explicit approval.
+- Application execution uses an unprivileged container UID and does not automatically expose host display/audio sockets.
+
+Containers are not a complete security boundary for hostile software. Do not run untrusted applications unless you accept the risks of executing them in a container.
+
+## Known limitations
+
+- Dependency expressions are parsed, but full Debian version comparison and dependency satisfiability are delegated to APT.
+- The initial environment is Debian stable-slim; arbitrary distributions and cross-architecture emulation are not supported.
+- GUI applications need display/audio integration, which is intentionally not enabled automatically.
+- Applications that need kernel modules, host drivers, privileged services, or special hardware access may not work in a container.
+- The environment uses bridge networking for package installation and runtime.
+- Application executable discovery is heuristic. Confirm the correct path before running it.
 
 ## Development
 
@@ -67,14 +101,14 @@ ruff check .
 pytest
 ~~~
 
-Development tools are optional and are not runtime dependencies.
+Development dependencies are optional and are not runtime dependencies.
 
 ## Roadmap
 
 1. Foundation and CLI
-2. Native application support (JAR, AppImage, ELF) — current
-3. Debian compatibility through Distrobox
-4. Dependency mapping and resolution
+2. Native application support (JAR, AppImage, ELF)
+3. Debian compatibility engine — current
+4. Intelligent dependency resolution and cross-distribution package mapping
 5. Desktop integration and application registry
 6. Diagnostics and repair
 7. Security, integration testing and hardening
