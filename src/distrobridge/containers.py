@@ -154,7 +154,11 @@ def _validate_forwarded_session(
             engine, "exec", container_name, "stat", "-c", "%i", container_socket,
             timeout=15,
         )
-        if result.returncode != 0 or result.stdout.strip() != str(host_socket.stat().st_ino):
+        try:
+            host_inode = host_socket.stat().st_ino
+        except OSError as exc:
+            raise RuntimeError("A forwarded host session socket disappeared; recreate the environment") from exc
+        if result.returncode != 0 or result.stdout.strip() != str(host_inode):
             raise RuntimeError(
                 "A forwarded session socket is stale or unavailable inside the container. "
                 "Remove and recreate the environment from the current desktop session."
@@ -252,7 +256,7 @@ def create_environment(
         if session is not None:
             metadata = _session_metadata(engine, container_name)
             _validate_forwarded_session(engine, container_name, metadata)
-    except (RuntimeError, ValueError, PermissionError):
+    except (RuntimeError, ValueError, PermissionError, OSError, subprocess.SubprocessError):
         _container(engine, "rm", "--force", container_name, timeout=60)
         raise
     return Environment(name, container_name, image, True, requested_wayland, requested_pipewire)
