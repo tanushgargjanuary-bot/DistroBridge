@@ -64,3 +64,21 @@ def test_apps_list_cli_uses_xdg_registry(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     assert main(["apps", "list"]) == 0
     assert capsys.readouterr().out.strip() == "[]"
+
+
+def test_container_registration_cli_requires_and_accepts_approval(tmp_path, monkeypatch, capsys):
+    from distrobridge.cli import main
+    from distrobridge.registry import get_application
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    command = [
+        "apps", "register", "--id", "terminal-demo", "--name", "Terminal Demo",
+        "--backend", "container", "--environment", "debian-stable",
+        "--executable", "/usr/bin/htop", "--terminal",
+    ]
+    assert main(command) == 1
+    assert "Approval required" in capsys.readouterr().err
+    assert main([*command, "--yes"]) == 0
+    app = get_application("terminal-demo")
+    assert app.backend == "container"
+    assert app.terminal is True
