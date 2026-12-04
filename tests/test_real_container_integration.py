@@ -20,8 +20,12 @@ from distrobridge.containers import (
 def test_real_rootless_debian_environment_lifecycle():
     engine = detect_container_engine()
     if engine is None:
-        pytest.skip("No supported rootless Podman or Docker engine is available")
-    name = f"phase7-smoke-{uuid.uuid4().hex[:10]}"
+        pytest.fail(
+            "Real-container testing was explicitly requested, but no supported rootless "
+            "Podman or Docker engine is available."
+        )
+    assert engine.rootless is True
+    name = f"phase9-smoke-{uuid.uuid4().hex[:10]}"
     environment = create_environment(engine, name, approved=True)
     try:
         result = _container(
@@ -30,5 +34,11 @@ def test_real_rootless_debian_environment_lifecycle():
         )
         assert result.returncode == 0
         assert "ID=debian" in result.stdout
+        uid = _container(
+            engine, "exec", "--user", "65534:65534", environment.container_name,
+            "id", "-u", timeout=20,
+        )
+        assert uid.returncode == 0
+        assert uid.stdout.strip() == "65534"
     finally:
         remove_environment(engine, name, approved=True)

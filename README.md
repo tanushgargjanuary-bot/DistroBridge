@@ -189,15 +189,21 @@ Containers are not a complete security boundary for hostile software. Do not run
 
 See [SECURITY.md](SECURITY.md) for the threat model, trust boundaries and private vulnerability-reporting process. Rootless containers share the host kernel and are not a complete sandbox. The Debian environment currently has bridge networking for both package installation and application runtime.
 
-## Optional real-container integration test
+## Host acceptance
 
-The normal CI suite uses fake or mocked container engines. To test a real rootless Podman or Docker lifecycle on a Linux host, explicitly opt in:
+Run the maintainer acceptance harness after installing development dependencies (python3 -m pip install -e '.[dev]'):
 
 ~~~bash
-DISTROBRIDGE_REAL_CONTAINER_TESTS=1 pytest tests/test_real_container_integration.py
+./scripts/acceptance.sh
 ~~~
 
-This test may pull the Debian image and creates then removes a uniquely named DistroBridge test container.
+This reports host details, runs the test suite, and verifies user install/reinstall/uninstall. For a real rootless Podman or Docker lifecycle test, opt in explicitly; it may download the Debian image and creates then removes a uniquely named container:
+
+~~~bash
+./scripts/acceptance.sh --real-container
+~~~
+
+See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the distinction between CI coverage, optional real-container tests, and unverified host combinations. The harness fails if a real-container test is requested but no rootless engine is available.
 
 ## Development
 
@@ -209,16 +215,11 @@ pytest
 
 Development dependencies are optional and are not runtime dependencies.
 
-## Roadmap
+## Project status and roadmap
 
-1. Foundation and CLI
-2. Native application support (JAR, AppImage, ELF)
-3. Debian compatibility engine
-4. Intelligent dependency resolution and cross-distribution package mapping — current
-5. Desktop integration and application registry — current
-6. Diagnostics and repair — implemented
-7. Security, integration testing and hardening — implemented
-8. v1.0 release
+Implemented milestones: foundation and CLI; native JAR/AppImage/ELF support; Debian rootless-container workflow; evidence-based dependency analysis; application registry and desktop integration; diagnostics and repair; security hardening; and user-scoped installation/release automation.
+
+Remaining before v1.0: safe opt-in GUI/audio integration, real-host acceptance on Arch-based and Debian/Ubuntu systems, and validation of deeper runtime compatibility. See [RELEASING.md](RELEASING.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 ## License
 

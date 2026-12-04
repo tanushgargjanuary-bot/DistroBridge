@@ -1,0 +1,64 @@
+#!/bin/sh
+# Maintainer acceptance harness. Run from any directory.
+set -eu
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+REAL_CONTAINER=0
+case "\${1-}" in
+  "") ;;
+  --real-container) REAL_CONTAINER=1 ;;
+  -h|--help)
+    printf '%s\n' "Usage: $0 [--real-container]"
+    printf '%s\n' "Runs host diagnostics, unit/integration tests, and user install smoke tests."
+    printf '%s\n' "--real-container additionally pulls/runs a Debian container using rootless Podman/Docker."
+    exit 0
+    ;;
+  *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
+esac
+
+cd "$ROOT"
+for tool in python3 pytest; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    printf 'Missing required tool: %s\n' "$tool" >&2
+    printf '%s\n' "Install development dependencies with: python3 -m pip install -e '.[dev]'" >&2
+    exit 2
+  fi
+done
+
+if ! python3 -c 'import distrobridge' >/dev/null 2>&1; then
+  printf '%s\n' "DistroBridge is not installed in this Python environment." >&2
+  printf '%s\n' "Run: python3 -m pip install -e '.[dev]'" >&2
+  exit 2
+fi
+
+printf '%s\n' "== Host =="
+./bin/distrobridge --version
+./bin/distrobridge info
+./bin/distrobridge doctor --json
+
+printf '%s\n' "== Test suite =="
+python3 -m pytest -q
+
+printf '%s\n' "== User installation =="
+TMP_ROOT=$(mktemp -d "\${TMPDIR:-/tmp}/distrobridge-acceptance.XXXXXX")
+cleanup() {
+  DISTROBRIDGE_PREFIX="$TMP_ROOT/prefix" sh ./uninstall.sh >/dev/null 2>&1 || true
+  rm -rf "$TMP_ROOT"
+}
+trap cleanup EXIT HUP INT TERM
+DISTROBRIDGE_PREFIX="$TMP_ROOT/prefix" sh ./install.sh
+"$TMP_ROOT/prefix/bin/distrobridge" --version
+"$TMP_ROOT/prefix/bin/distrobridge" doctor --json >/dev/null
+DISTROBRIDGE_PREFIX="$TMP_ROOT/prefix" sh ./install.sh
+DISTROBRIDGE_PREFIX="$TMP_ROOT/prefix" sh ./uninstall.sh
+test ! -e "$TMP_ROOT/prefix/bin/distrobridge"
+printf '%s\n' "User install/reinstall/uninstall: PASS"
+
+if [ "$REAL_CONTAINER" -eq 1 ]; then
+  printf '%s\n' "== Explicit real rootless-container test =="
+  DISTROBRIDGE_REAL_CONTAINER_TESTS=1 python3 -m pytest -q tests/test_real_container_integration.py
+else
+  printf '%s\n' "Real container lifecycle: NOT RUN (pass --real-container to opt in)"
+fi
+
+printf '%s\n' "Acceptance harness: PASS"
