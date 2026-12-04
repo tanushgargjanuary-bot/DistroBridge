@@ -61,9 +61,9 @@ def _validate_record(raw: Any) -> Application:
         if raw.get(field) is not None and not isinstance(raw[field], str):
             raise ValueError(f"Application {field} must be a string or null")
     arguments = raw.get("arguments", [])
-    if not isinstance(arguments, list) or not all(isinstance(item, str) for item in arguments):
+    if not isinstance(arguments, (list, tuple)) or not all(isinstance(item, str) for item in arguments):
         raise ValueError("Application arguments must be a list of strings")
-    metadata = raw.get("metadata", {})
+    metadata = raw.get("metadata") or {}
     if not isinstance(metadata, dict) or not all(
         isinstance(key, str) and isinstance(value, str) for key, value in metadata.items()
     ):
