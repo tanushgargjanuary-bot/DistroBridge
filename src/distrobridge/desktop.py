@@ -83,7 +83,10 @@ def _validate_icon(path: Path) -> None:
         if tag in {"script", "foreignobject"}:
             raise ValueError("SVG icons must not contain scripts or foreign content")
         for key, value in element.attrib.items():
-            if key.rsplit("}", 1)[-1].lower() in {"href", "src"} and value and not value.startswith("#"):
+            attribute = key.rsplit("}", 1)[-1].lower()
+            if attribute.startswith("on") or "javascript:" in value.lower():
+                raise ValueError("SVG icons must not contain executable event handlers or scripts")
+            if attribute in {"href", "src"} and value and not value.startswith("#"):
                 raise ValueError("SVG icons must not reference external resources")
             if re.search(r"url\(\s*(?!#)", value, re.IGNORECASE):
                 raise ValueError("SVG icons must not load external style resources")
