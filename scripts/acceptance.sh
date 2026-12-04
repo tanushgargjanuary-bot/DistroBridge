@@ -16,7 +16,7 @@ case "${1-}" in
     printf '%s\n' "Runs host diagnostics, unit/integration tests, and user install smoke tests."
     printf '%s\n' "--real-container tests a real rootless Debian container and dummy session sockets."
     printf '%s\n' "--real-desktop connects a temporary container to active Wayland and PipeWire servers."
-    printf '%s\n' "--real-fedora creates a Fedora 45 container, installs hello with DNF, executes it and removes the container."
+    printf '%s\n' "--real-fedora builds, inspects, installs and executes a local RPM inside a temporary Fedora 45 container."
     exit 0
     ;;
   *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
