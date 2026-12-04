@@ -26,7 +26,7 @@ This document separates implemented code paths from environments that have actua
 
 ## ELF dependency path handling
 
-A `DT_NEEDED` entry containing a slash is a pathname, not a library name to search through RPATH, RUNPATH, the linker cache or standard library directories. Absolute paths are inspected exactly as declared. The `$ORIGIN` and `${ORIGIN}` tokens are expanded relative to the executable or shared object that declares the dependency. Relative slash-containing paths without a supported token, and paths containing unsupported dynamic tokens such as `$LIB` or `$PLATFORM`, remain unknown. The same rule applies to transitive dependencies. Secure-execution token restrictions and all loader-specific edge cases are not fully modelled.
+A `DT_NEEDED` entry containing a slash is a pathname, not a library name to search through RPATH, RUNPATH, the linker cache or standard library directories. Absolute paths are inspected exactly as declared. The `$ORIGIN` and `${ORIGIN}` tokens are expanded relative to the absolute directory of the executable or shared object that declares the dependency. Relative slash-containing paths without a supported token, and paths containing unsupported dynamic tokens such as `$LIB` or `$PLATFORM`, remain unknown. The same rule applies to transitive dependencies. `$ORIGIN` in RPATH/RUNPATH entries is also expanded against the absolute declaring-object directory, even when DistroBridge was given a relative executable path. Secure-execution token restrictions and all loader-specific edge cases are not fully modelled.
 
 ## Host acceptance procedure
 

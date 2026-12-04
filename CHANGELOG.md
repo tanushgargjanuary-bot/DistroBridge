@@ -19,6 +19,9 @@ All notable changes to DistroBridge are documented here.
 - Fedora application launches now inherit validated `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY` and `PIPEWIRE_REMOTE` values only when the corresponding sockets are enabled.
 - Real Fedora CI dummy-socket mount/ownership coverage and an opt-in real compositor/audio protocol acceptance mode.
 
+### Fixed
+- Normalize `$ORIGIN` and `${ORIGIN}` to absolute declaring-object directories in root and transitive ELF RPATH/RUNPATH processing, including relative executable inputs.
+
 ### Security
 - Fedora forwarding mounts only individually validated host sockets; the host runtime directory is never mounted.
 - Session mismatch or stale sockets fail closed and require environment recreation.
