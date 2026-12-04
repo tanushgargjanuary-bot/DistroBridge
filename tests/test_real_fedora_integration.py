@@ -54,7 +54,7 @@ def test_real_rootless_fedora_build_inspect_install_and_execute_rpm():
                 "%description\nDistroBridge integration smoke package.\n\n"
                 "%install\n"
                 "mkdir -p %{buildroot}/usr/bin\n"
-                "printf '%s\\\\n' '#!/bin/sh' 'exit 0' > %{buildroot}/usr/bin/distrobridge-rpm-smoke\n"
+                "printf '%s\\n' '#!/bin/sh' 'exit 0' > %{buildroot}/usr/bin/distrobridge-rpm-smoke\n"
                 "chmod 0755 %{buildroot}/usr/bin/distrobridge-rpm-smoke\n\n"
                 "%files\n/usr/bin/distrobridge-rpm-smoke\n",
                 encoding="utf-8",
