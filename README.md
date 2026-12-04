@@ -4,7 +4,7 @@
 
 DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian package needs a Debian userspace, DistroBridge can use an isolated rootless container instead of modifying the host distribution.
 
-> **Status: v0.8.0 preview.** Core inspection, Debian-container workflows, application registration, diagnostics and user-level installation are implemented. Container GUI/audio forwarding and multi-distribution live acceptance remain incomplete; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
+> **Status: v0.8.0 preview.** Core inspection, Debian-container workflows, application registration, diagnostics and user-level installation are implemented. Opt-in Wayland/PipeWire forwarding is available with rootless Podman, but real-host GUI/audio and multi-distribution acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
 
 ## Capabilities
 
@@ -19,6 +19,7 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 - Explainable native/container/blocked/unknown strategy analysis for ELF binaries and Debian packages
 - JSON compatibility reports with satisfied, missing, conflicting and unknown evidence
 - Rootless Podman (preferred) or rootless Docker detection
+- Explicit, least-privilege Wayland and PipeWire socket forwarding for Podman environments
 - Persistent Debian stable-slim environments with explicit create/install/remove approval
 - Package installation and terminal application execution inside the container
 - Host package databases and libraries are not modified by Debian package installation
