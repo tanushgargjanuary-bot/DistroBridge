@@ -2,8 +2,8 @@
 
 **Product:** DistroBridge — cross-distribution Linux application compatibility manager  
 **Current release line:** 0.10.0 preview  
-**Default branch baseline:** `main` at `8ad1e02e9afdc437828367dc8f905cfda1f12e1d` before Phase 29  
-**Current work:** Phase 29 — explicit Arch/Omarchy host acceptance harness (`phase-29-arch-host-acceptance`)
+**Default branch baseline:** `main` at `e14d82b5504b421ca7380676852707f096d23e08` after Phase 29  
+**Current work:** Manual Arch/Omarchy host acceptance
 
 ## Implemented capabilities
 
