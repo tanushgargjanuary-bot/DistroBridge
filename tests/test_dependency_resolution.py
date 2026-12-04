@@ -142,3 +142,14 @@ def test_architecture_qualified_dependency_remains_unknown():
     assert report.strategy == "unknown"
     assert report.unknown == ("libc6",)
     assert "qualifiers" in report.dependencies[0].reason
+
+
+def test_debian_host_uses_debian_package_names_as_candidates():
+    inventory = HostInventory(
+        "debian", "x86_64", "dpkg-query", (("libc6:amd64", "2.36-9"),), True
+    )
+    report = analyze_debian_dependencies(
+        _package(dependencies=((Dependency("libc6"),),)), inventory
+    )
+    assert report.strategy == "unknown"
+    assert report.unknown == ("libc6",)
