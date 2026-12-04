@@ -160,6 +160,12 @@ def _dependency_evidence(
     inventory_complete: bool,
     package_manager: str | None,
 ) -> DependencyEvidence:
+    if dependency.qualifier or dependency.architectures or dependency.profiles:
+        return DependencyEvidence(
+            dependency.package, (), "unknown",
+            reason="Architecture qualifiers and build-profile restrictions are not evaluated in host context",
+        )
+
     candidates = DEBIAN_TO_HOST.get(dependency.package, ())
     if not candidates:
         return DependencyEvidence(
@@ -252,6 +258,7 @@ def analyze_debian_dependencies(
         "Package-name mappings are candidate hints; they do not prove ABI or version compatibility.",
         "The .deb payload was not unpacked or executed, so its ELF requirements are not known.",
         "APT satisfiability inside Debian has not been tested; container installation remains conditional.",
+        "Virtual package Provides and architecture/profile-conditional dependency semantics are not fully evaluated.",
         "Kernel modules, host drivers, GPU access, system services and hardware integration are outside userspace dependency resolution.",
     ]
     if not inventory.inventory_complete:
