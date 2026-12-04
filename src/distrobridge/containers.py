@@ -399,9 +399,10 @@ def run_application(
         or ".." in Path(executable).parts
     ):
         raise ValueError("Application executable must be an absolute path inside an allowed application directory")
-    if working_directory is not None:
-        if not working_directory.startswith("/") or ".." in Path(working_directory).parts:
-            raise ValueError("Container working directory must be a safe absolute path")
+    if working_directory is not None and (
+        not working_directory.startswith("/") or ".." in Path(working_directory).parts
+    ):
+        raise ValueError("Container working directory must be a safe absolute path")
     command = ["exec"]
     if interactive:
         command.extend(["--interactive", "--tty"])
