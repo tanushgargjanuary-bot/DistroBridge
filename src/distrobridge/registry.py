@@ -20,6 +20,7 @@ class Application:
     backend: str
     artifact_path: str | None = None
     environment: str | None = None
+    environment_family: str | None = None
     executable: str | None = None
     arguments: tuple[str, ...] = ()
     working_directory: str | None = None
@@ -61,7 +62,7 @@ def _validate_record(raw: Any) -> Application:
     if backend not in {"native", "container"}:
         raise ValueError("Application backend must be native or container")
 
-    string_fields = ("artifact_path", "environment", "executable", "working_directory", "icon_path", "icon_source", "desktop_entry")
+    string_fields = ("artifact_path", "environment", "environment_family", "executable", "working_directory", "icon_path", "icon_source", "desktop_entry")
     for field_name in string_fields:
         if raw.get(field_name) is not None and not isinstance(raw[field_name], str):
             raise TypeError(f"Application {field_name} must be a string or null")
@@ -84,12 +85,18 @@ def _validate_record(raw: Any) -> Application:
     if not isinstance(installed, bool) or not isinstance(terminal, bool):
         raise TypeError("Application installed and terminal fields must be boolean")
 
+    environment_family = raw.get("environment_family")
     if backend == "native":
+        if environment_family is not None:
+            raise ValueError("Native applications cannot declare a container environment family")
         if not raw.get("artifact_path"):
             raise ValueError("Native applications require artifact_path")
         if not Path(raw["artifact_path"]).is_absolute():
             raise ValueError("Native artifact_path must be absolute")
     else:
+        environment_family = environment_family or "debian"
+        if environment_family not in {"debian", "fedora"}:
+            raise ValueError("Container environment family must be debian or fedora")
         if not raw.get("environment") or not raw.get("executable"):
             raise ValueError("Container applications require environment and executable")
         executable = Path(raw["executable"])
@@ -110,6 +117,7 @@ def _validate_record(raw: Any) -> Application:
         app_id=app_id, name=name, backend=backend,
         artifact_path=raw.get("artifact_path"),
         environment=raw.get("environment"),
+        environment_family=environment_family,
         executable=raw.get("executable"),
         arguments=tuple(arguments),
         working_directory=raw.get("working_directory"),
