@@ -25,6 +25,7 @@ class ElfInfo:
     rpath: tuple[str, ...] = ()
     runpath: tuple[str, ...] = ()
     resolved: tuple[tuple[str, str], ...] = ()
+    incompatible: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,20 @@ class JarInfo:
 
 def _elf_machine(raw: int) -> str:
     return {3: "x86", 40: "ARM", 62: "x86_64", 183: "AArch64", 243: "RISC-V"}.get(raw, f"unknown ({raw})")
+
+
+def _library_matches_elf(path: str, elf_class: int, data: int, machine: int) -> bool:
+    try:
+        with Path(path).open("rb") as stream:
+            header = stream.read(20)
+        if len(header) < 20 or header[:4] != b"\x7fELF":
+            return False
+        if header[4] != elf_class or header[5] != data:
+            return False
+        byte_order = "<" if data == 1 else ">"
+        return struct.unpack(f"{byte_order}H", header[18:20])[0] == machine
+    except OSError:
+        return False
 
 
 def inspect_elf(path: str | Path) -> ElfInfo:
@@ -62,6 +77,7 @@ def inspect_elf(path: str | Path) -> ElfInfo:
     rpath: tuple[str, ...] = ()
     runpath: tuple[str, ...] = ()
     resolved: list[tuple[str, str]] = []
+    incompatible: list[tuple[str, str]] = []
     static = True
     warnings: list[str] = []
     readelf = shutil.which("readelf")
@@ -137,11 +153,20 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                         + [str(directory / name) for directory in runpath_dirs]
                         + [str(directory / name) for directory in standard_dirs]
                     )
-                    match_path = next((candidate for candidate in candidates if Path(candidate).exists()), None)
+                    wrong_architecture: list[str] = []
+                    match_path = None
+                    for candidate in candidates:
+                        if not Path(candidate).is_file():
+                            continue
+                        if _library_matches_elf(candidate, elf_class, data, machine):
+                            match_path = candidate
+                            break
+                        wrong_architecture.append(candidate)
                     if match_path:
                         resolved.append((name, match_path))
                     else:
                         unresolved.append(name)
+                        incompatible.extend((name, candidate) for candidate in wrong_architecture)
                 missing = tuple(unresolved)
         elif result is not None:
             warnings.append("readelf could not fully inspect program headers/dynamic section")
@@ -150,7 +175,7 @@ def inspect_elf(path: str | Path) -> ElfInfo:
     return ElfInfo(
         32 if elf_class == 1 else 64, endian, _elf_machine(machine), interpreter,
         needed, static, bool(readelf), elf_type, missing, tuple(warnings),
-        rpath, runpath, tuple(resolved),
+        rpath, runpath, tuple(resolved), tuple(incompatible),
     )
 
 
