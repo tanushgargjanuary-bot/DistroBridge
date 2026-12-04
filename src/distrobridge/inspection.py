@@ -89,25 +89,27 @@ def inspect_elf(path: str | Path) -> ElfInfo:
             runpath = tuple(item for item in (runpath_match.group(1).split(":") if runpath_match else []) if item)
             static = not bool(needed or interpreter)
 
-            search_dirs: list[Path] = []
-            for raw_dir in (*rpath, *runpath):
-                expanded = raw_dir.replace("${ORIGIN}", str(target.parent)).replace("$ORIGIN", str(target.parent))
-                if "$" in expanded:
-                    warnings.append(f"Unresolved ELF library path token: {raw_dir}")
-                    continue
-                directory = Path(expanded)
-                if not directory.is_absolute():
-                    directory = target.parent / directory
-                if directory not in search_dirs:
-                    search_dirs.append(directory)
-            search_dirs.extend(
-                directory for directory in (
-                    Path("/lib"), Path("/usr/lib"), Path("/lib64"),
-                    Path("/usr/lib64"), Path("/usr/local/lib"),
-                    Path("/lib/x86_64-linux-gnu"), Path("/usr/lib/x86_64-linux-gnu"),
-                ) if directory not in search_dirs
-            )
+            def expand_search_paths(values: tuple[str, ...]) -> list[Path]:
+                paths: list[Path] = []
+                for raw_dir in values:
+                    expanded = raw_dir.replace("${ORIGIN}", str(target.parent)).replace("$ORIGIN", str(target.parent))
+                    if "$" in expanded:
+                        warnings.append(f"Unresolved ELF library path token: {raw_dir}")
+                        continue
+                    directory = Path(expanded)
+                    if not directory.is_absolute():
+                        directory = target.parent / directory
+                    if directory not in paths:
+                        paths.append(directory)
+                return paths
 
+            rpath_dirs = expand_search_paths(rpath)
+            runpath_dirs = expand_search_paths(runpath)
+            standard_dirs = [
+                Path("/lib"), Path("/usr/lib"), Path("/lib64"),
+                Path("/usr/lib64"), Path("/usr/local/lib"),
+                Path("/lib/x86_64-linux-gnu"), Path("/usr/lib/x86_64-linux-gnu"),
+            ]
             cache_paths: dict[str, list[str]] = {}
             if needed:
                 ldconfig = shutil.which("ldconfig")
@@ -129,9 +131,12 @@ def inspect_elf(path: str | Path) -> ElfInfo:
 
                 unresolved: list[str] = []
                 for name in needed:
-                    candidates = cache_paths.get(name, []) + [
-                        str(directory / name) for directory in search_dirs
-                    ]
+                    candidates = (
+                        [str(directory / name) for directory in rpath_dirs]
+                        + cache_paths.get(name, [])
+                        + [str(directory / name) for directory in runpath_dirs]
+                        + [str(directory / name) for directory in standard_dirs]
+                    )
                     match_path = next((candidate for candidate in candidates if Path(candidate).exists()), None)
                     if match_path:
                         resolved.append((name, match_path))
