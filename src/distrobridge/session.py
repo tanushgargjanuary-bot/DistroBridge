@@ -20,8 +20,8 @@ class HostSession:
 
 def _socket_path(runtime_dir: Path, name: str, uid: int) -> Path:
     path = runtime_dir / name
-    if ":" in str(path) or "," in str(path):
-        raise ValueError("Session socket path contains unsupported mount characters")
+    if any(char in str(path) for char in ":,*?[]"):
+        raise ValueError("Session socket path contains unsupported mount/glob characters")
     if path.is_symlink():
         raise ValueError(f"Refusing to forward a symbolic-link session socket: {path}")
     try:
