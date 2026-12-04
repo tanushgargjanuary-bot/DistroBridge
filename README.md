@@ -170,7 +170,7 @@ Remove a desktop entry or registration. The application artifact and container a
 ./bin/distrobridge apps remove example-app
 ~~~
 
-The registry is stored at `$XDG_DATA_HOME/distrobridge/apps.json` (default `~/.local/share/distrobridge/apps.json`). Desktop entries are written to `$XDG_DATA_HOME/applications`; DistroBridge-owned icons and launcher wrappers live under `$XDG_DATA_HOME/distrobridge`. Registration, desktop integration and removal request approval; `--yes` explicitly approves. Debian container terminal apps request an interactive host TTY. Fedora apps use the dedicated `fedora run` command and are not yet integrated into the application registry.
+The registry is stored at `$XDG_DATA_HOME/distrobridge/apps.json` (default `~/.local/share/distrobridge/apps.json`). Desktop entries are written to `$XDG_DATA_HOME/applications`; DistroBridge-owned icons and launcher wrappers live under `$XDG_DATA_HOME/distrobridge`. Registration, desktop integration and removal request approval; `--yes` explicitly approves. Debian and Fedora container apps use the same application registry, `apps launch` command and desktop-entry workflow. The direct `fedora run` command remains available for diagnostics and low-level use.
 
 Remove an environment and all packages/files stored inside it:
 
