@@ -11,11 +11,11 @@ This document separates implemented code paths from environments that have actua
 | Native ELF inspection | Unit tests and mocked integration tests | No broad distro matrix recorded | Partial |
 | AppImage/JAR inspection and execution | Unit tests | Depends on host runtime/libraries | Partial |
 | Debian .deb metadata inspection | Unit tests for archive/control parsing | No arbitrary-package acceptance claim | Partial |
-| Rootless Debian container lifecycle | Opt-in test exists; not run in standard CI | Must be run on target host | Unverified until recorded |
-| Debian/Ubuntu host | Ubuntu CI runner only | Manual acceptance not recorded | Unverified |
+| Rootless Debian container lifecycle | Dedicated Ubuntu CI job passed with rootless Podman | Manual target-host acceptance still pending | CI-covered; host-pending |
+| Debian/Ubuntu host | Ubuntu CI runner with rootless Podman lifecycle and socket-mount tests | Manual acceptance not recorded | CI-covered; manual host-pending |
 | Arch/Omarchy host | No Arch CI job | Manual acceptance not recorded | Unverified |
-| Wayland forwarding | Opt-in socket validation/mounting implemented; no real desktop CI | Real-host GUI smoke test pending | Implemented; host-unverified |
-| PipeWire forwarding | Opt-in socket validation/mounting implemented; no real audio CI | Real-host audio smoke test pending | Implemented; host-unverified |
+| Wayland forwarding | Ubuntu CI mounted a dummy Unix socket with rootless Podman and verified mapped ownership; no compositor protocol test | Real-host GUI smoke test pending | Mount CI-covered; GUI host-pending |
+| PipeWire forwarding | Ubuntu CI mounted a dummy Unix socket with rootless Podman and verified mapped ownership; no audio protocol test | Real-host audio smoke test pending | Mount CI-covered; audio host-pending |
 | X11 / PulseAudio / DBus / portals | Not implemented | Not tested | Unsupported |
 | Cross-architecture emulation | Not implemented | Not tested | Unsupported |
 
@@ -31,7 +31,7 @@ On each target host:
 
 ## Host result log
 
-No manually verified Arch/Omarchy or Debian/Ubuntu host results are currently recorded. Do not change this statement until actual output has been reviewed.
+Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman Debian lifecycle and dummy Wayland/PipeWire socket-mount tests. These tests validate mount and UID behavior, not an actual compositor or audio stream. No manually verified Arch/Omarchy or Debian/Ubuntu host results are currently recorded.
 
 | Host | Distribution/version | Kernel | Engine/version | Acceptance result | Date |
 |---|---|---|---|---|---|
