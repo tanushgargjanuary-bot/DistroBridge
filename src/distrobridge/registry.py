@@ -20,7 +20,6 @@ class Application:
     backend: str
     artifact_path: str | None = None
     environment: str | None = None
-    environment_family: str | None = None
     executable: str | None = None
     arguments: tuple[str, ...] = ()
     working_directory: str | None = None
@@ -30,6 +29,7 @@ class Application:
     installed: bool = True
     terminal: bool = False
     metadata: dict[str, str] = field(default_factory=dict)
+    environment_family: str | None = None
 
 
 def data_home() -> Path:
