@@ -3,7 +3,7 @@
 **Product:** DistroBridge — cross-distribution Linux application compatibility manager  
 **Current release line:** 0.10.0 preview  
 **Default branch baseline:** `main` at `7c44cb559b61823e7ceec2aec55cfc2dc76348de` before Phase 28  
-**Current work:** Phase 28 — Arch Linux userspace CI (`phase-28-arch-userspace-ci`)
+**Current work:** Manual Arch/Omarchy host acceptance after Phase 28
 
 ## Implemented capabilities
 
@@ -24,11 +24,11 @@
 
 ## Current change
 
-Phase 25 is merged and CI-validated: slash-containing `DT_NEEDED` entries are treated as pathnames; absolute paths are checked exactly and relative paths remain unknown when runtime working-directory context is unavailable. Phase 26 is merged and CI-validated: `$ORIGIN`/`${ORIGIN}` expansion is supported in slash-containing `DT_NEEDED` pathnames. Phase 27 is merged and CI-validated: ORIGIN expansion in root and transitive RPATH/RUNPATH entries is normalized to absolute declaring-object directories, including when the inspected executable path is relative. Phase 28 adds Arch Linux userspace CI and live pacman inventory verification. It does not substitute for Omarchy host acceptance.
+Phase 25 is merged and CI-validated: slash-containing `DT_NEEDED` entries are treated as pathnames; absolute paths are checked exactly and relative paths remain unknown when runtime working-directory context is unavailable. Phase 26 is merged and CI-validated: `$ORIGIN`/`${ORIGIN}` expansion is supported in slash-containing `DT_NEEDED` pathnames. Phase 27 is merged and CI-validated: ORIGIN expansion in root and transitive RPATH/RUNPATH entries is normalized to absolute declaring-object directories, including when the inspected executable path is relative. Phase 28 is CI-validated: the Arch Linux userspace job runs the full suite and verifies the live pacman database. The change also moves unsafe container working-directory validation ahead of all engine calls. This does not substitute for Omarchy host acceptance.
 
 ## Next actions
 
-1. Complete Phase 28 Arch userspace CI validation.
-2. Merge only after reviewing the complete diff and test evidence.
-3. Run the documented Arch/Omarchy host acceptance procedure and record exact results.
-4. Continue loader-model coverage only where the dynamic-loader semantics can be represented conservatively.
+1. Run the documented Arch/Omarchy host acceptance procedure and record exact results.
+2. Validate rootless Podman on the actual host, separately from disposable CI containers.
+3. Test real Wayland/PipeWire protocol forwarding on an active desktop session.
+4. Continue compatibility work only where metadata evidence supports a conservative decision.
