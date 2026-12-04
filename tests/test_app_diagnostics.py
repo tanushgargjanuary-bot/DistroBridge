@@ -54,3 +54,57 @@ def test_finding_has_stable_machine_readable_fields(tmp_path):
     payload = json.loads(json.dumps(item.__dict__))
     assert payload["diagnosable"] is True
     assert payload["requires_user_action"] is True
+
+
+def test_fedora_container_diagnostics_validate_family_and_executable(monkeypatch):
+    import subprocess
+
+    from distrobridge import app_diagnostics
+    from distrobridge.containers import ContainerEngine
+
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    monkeypatch.setattr(app_diagnostics, "detect_container_engine", lambda: engine)
+    monkeypatch.setattr(
+        app_diagnostics, "_inspect",
+        lambda engine_arg, name, template: (
+            "quay.io/fedora/fedora:45" if template == "{{.Config.Image}}"
+            else "fedora" if "io.distrobridge.family" in template
+            else "true"
+        ),
+    )
+
+    def fake_container(engine_arg, *args, timeout=30):
+        output = "ID=fedora\n" if "os-release" in args else ""
+        return subprocess.CompletedProcess(args, 0, output, "")
+
+    monkeypatch.setattr(app_diagnostics, "_container", fake_container)
+    app = Application(
+        "fedora-demo", "Fedora Demo", "container",
+        environment="fedora-apps", environment_family="fedora",
+        executable="/usr/bin/demo",
+    )
+    codes = {finding.code for finding in diagnose_application(app)}
+    assert "CONTAINER_FAMILY_MISMATCH" not in codes
+    assert "CONTAINER_EXECUTABLE_MISSING" not in codes
+
+
+def test_fedora_container_diagnostics_report_family_mismatch(monkeypatch):
+    from distrobridge import app_diagnostics
+    from distrobridge.containers import ContainerEngine
+
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    monkeypatch.setattr(app_diagnostics, "detect_container_engine", lambda: engine)
+    monkeypatch.setattr(
+        app_diagnostics, "_inspect",
+        lambda engine_arg, name, template: (
+            "quay.io/debian:stable" if template == "{{.Config.Image}}"
+            else "debian"
+        ),
+    )
+    app = Application(
+        "fedora-demo", "Fedora Demo", "container",
+        environment="fedora-apps", environment_family="fedora",
+        executable="/usr/bin/demo",
+    )
+    codes = {finding.code for finding in diagnose_application(app)}
+    assert "CONTAINER_FAMILY_MISMATCH" in codes
