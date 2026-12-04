@@ -205,7 +205,7 @@ def test_create_environment_can_opt_in_to_individual_wayland_and_pipewire_socket
         command = next(item for item in calls if "run" in item)
         assert environment.wayland is True
         assert environment.pipewire is True
-        assert "--userns=keep-id" in command
+        assert "--userns=keep-id:uid=65534,gid=65534" in command
         assert "--tmpfs" in command
         mounts = [
             command[index + 1]
@@ -213,7 +213,7 @@ def test_create_environment_can_opt_in_to_individual_wayland_and_pipewire_socket
             if value == "--mount"
         ]
         assert mounts == [
-            f"type=glob,src={runtime / 'wayland-0'},destination=/run/user/{os.getuid()}",
+            f"type=glob,src={runtime / 'wayland-0'},destination=/run/user/65534",
             f"type=glob,src={runtime / 'pipewire-0'},destination=/run/user/{os.getuid()}",
         ]
         assert all(str(runtime) not in value or value.startswith("type=glob,src=") for value in mounts)
@@ -325,7 +325,7 @@ def test_run_application_uses_mapped_uid_and_only_enabled_session_variables(monk
     monkeypatch.setattr("distrobridge.containers._session_metadata", lambda *args: metadata)
     monkeypatch.setattr(
         "distrobridge.containers._validate_forwarded_session",
-        lambda *args: (uid, uid, "/run/user/1234", []),
+        lambda *args: (65534, 65534, "/run/user/65534", []),
     )
     monkeypatch.setattr("distrobridge.containers._assert_debian", lambda *args: None)
 
@@ -337,8 +337,8 @@ def test_run_application_uses_mapped_uid_and_only_enabled_session_variables(monk
     engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
     assert run_application(engine, "distrobridge-desktop", "/usr/bin/demo") == 0
     command = captured["command"]
-    assert command[command.index("--user") + 1] == "1234:1234"
-    assert "XDG_RUNTIME_DIR=/run/user/1234" in command
+    assert command[command.index("--user") + 1] == "65534:65534"
+    assert "XDG_RUNTIME_DIR=/run/user/65534" in command
     assert "WAYLAND_DISPLAY=wayland-0" in command
     assert "PIPEWIRE_REMOTE=pipewire-0" in command
 
