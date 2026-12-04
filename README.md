@@ -52,7 +52,7 @@ Inspect a package without installing or extracting its payload. The compatibilit
 ./bin/distrobridge compatibility ./application-binary
 ~~~
 
-The strategy field is one of `native`, `native_with_install`, `container`, `blocked`, or `unknown`. Evidence levels are descriptive (`high`, `conditional`, `low`), not numerical probabilities. An installed package-name mapping is reported as unknown until ABI and version compatibility are verified. Compatibility analysis is read-only; it does not refresh repositories, install packages, create containers, or execute the inspected application.
+The strategy field is one of `native`, `container`, `blocked`, or `unknown`. Evidence levels are descriptive (`high`, `conditional`, `low`), not numerical probabilities. An installed package-name mapping is reported as unknown until ABI and version compatibility are verified. Compatibility analysis is read-only; it does not refresh repositories, install packages, create containers, or execute the inspected application.
 
 Create a persistent isolated Debian environment:
 
