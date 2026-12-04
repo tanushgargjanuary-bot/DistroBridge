@@ -317,3 +317,46 @@ def test_fedora_cli_creation_passes_only_requested_session_flags(monkeypatch, ca
         "approved": True, "wayland": True, "pipewire": None,
     }
     assert '"wayland": true' in capsys.readouterr().out
+
+
+def test_fedora_creation_rejects_rootful_podman():
+    rootful = ContainerEngine("/usr/bin/podman", "podman", "5.0", False)
+    with pytest.raises(PermissionError, match="rootful"):
+        create_fedora_environment(rootful, "fedora-test", approved=True)
+
+
+def test_fedora_pipewire_only_mount_does_not_expose_wayland(tmp_path, monkeypatch):
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    session = HostSession(
+        1000, 1000, runtime, None, None, runtime / "pipewire-0",
+    )
+    monkeypatch.setattr("distrobridge.fedora.discover_host_session", lambda **kwargs: session)
+    monkeypatch.setattr("distrobridge.fedora._inspect", lambda *args: None)
+    monkeypatch.setattr("distrobridge.fedora._assert_fedora", lambda *args: None)
+    monkeypatch.setattr(
+        "distrobridge.fedora._session_metadata",
+        lambda *args: {
+            "wayland": "false", "pipewire": "true", "uid": "1000", "gid": "1000",
+            "runtime_dir": str(runtime), "wayland_display": "",
+        },
+    )
+    monkeypatch.setattr(
+        "distrobridge.fedora._validate_forwarded_session",
+        lambda *args: (65534, 65534, "/run/user/65534", []),
+    )
+    calls = []
+
+    def fake_container(engine, *args, timeout=60):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, "container-id", "")
+
+    monkeypatch.setattr("distrobridge.fedora._container", fake_container)
+    environment = create_fedora_environment(
+        ENGINE, "fedora-audio", approved=True, pipewire=True,
+    )
+    command = calls[0]
+    assert f"type=glob,src={runtime / 'pipewire-0'},destination=/run/user/65534" in command
+    assert not any("wayland-0" in arg for arg in command)
+    assert environment.wayland is False
+    assert environment.pipewire is True
