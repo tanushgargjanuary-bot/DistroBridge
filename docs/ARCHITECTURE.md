@@ -59,7 +59,7 @@ ELF preflight exposes independent checks for architecture, CPU ISA, program inte
 
 ### ELF loader inspection boundary
 
-A `DT_NEEDED` value containing a slash is interpreted as a pathname by the dynamic loader. DistroBridge inspects absolute pathnames directly and does not apply library search directories to them. Relative pathnames remain unknown because their resolution depends on the runtime working directory. This inspection remains metadata-only; it never loads the referenced library.
+A `DT_NEEDED` value containing a slash is interpreted as a pathname by the dynamic loader. DistroBridge inspects absolute pathnames directly and does not apply library search directories to them. It expands `$ORIGIN` and `${ORIGIN}` relative to the executable or shared object declaring the dependency. Relative pathnames without a supported token and paths containing unsupported tokens remain unknown. This inspection remains metadata-only; it never loads the referenced library.
 
 ## Non-negotiable safety invariants
 
