@@ -28,8 +28,10 @@ def test_missing_working_directory_and_desktop_entry_are_reported(tmp_path):
     assert {"WORKING_DIRECTORY_MISSING", "DESKTOP_ENTRY_MISSING", "NATIVE_ARTIFACT_MISSING"} <= codes
 
 
-def test_uninstalled_desktop_entry_is_a_safe_repair_plan():
-    app = Application("demo", "Demo", "native", artifact_path="/tmp/not-present")
+def test_uninstalled_desktop_entry_is_a_safe_repair_plan(tmp_path):
+    payload = tmp_path / "demo"
+    payload.write_text("placeholder", encoding="utf-8")
+    app = Application("demo", "Demo", "native", artifact_path=str(payload))
     findings = diagnose_application(app)
     plan = repair_plan(findings)
     assert any(item["code"] == "DESKTOP_ENTRY_NOT_INSTALLED" for item in plan)
