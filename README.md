@@ -10,7 +10,7 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 
 - Standard-library-only runtime CLI; no Typer or Rich runtime dependencies
 - Java runtime discovery, JAR manifest inspection and Java execution
-- ELF metadata inspection using readelf; checks direct and transitive shared-library dependencies, symbol versions and GNU x86-64 ISA requirements; never uses ldd on untrusted files
+- ELF metadata inspection using readelf; checks direct and transitive shared-library dependencies, symbol versions, interpreter ELF compatibility and GNU x86-64 ISA requirements; never uses ldd on untrusted files
 - AppImage signature checks and native execution planning
 - Debian .deb control metadata inspection without extracting package payloads
 - RPM metadata inspection (name, epoch/version/release, architecture, summary, requires, provides and conflicts) without reading or extracting payloads

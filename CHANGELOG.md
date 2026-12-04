@@ -5,6 +5,7 @@ All notable changes to DistroBridge are documented here.
 ## [Unreleased]
 
 ### Added
+- Validate the requested ELF program interpreter's existence, ELF class, endianness and machine before recommending native execution.
 - Bounded transitive ELF shared-library dependency traversal with cycle detection, missing-library reporting and conservative unknown states.
 - ELF GNU property notes are inspected for x86-64-v2/v3/v4 requirements and compared with Linux host CPU flags; unsupported requirements are blocked because containers share the host CPU.
 - ELF compatibility analysis now compares required non-weak shared-library symbol-version names with definitions exported by the selected host libraries; incomplete evidence remains unknown.
