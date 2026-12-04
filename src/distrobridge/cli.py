@@ -427,7 +427,7 @@ def main(argv: list[str] | None = None) -> int:
                     "version": package.version,
                     "release": package.release,
                     "executable_candidates": candidates,
-                    "next_step": f"distrobridge fedora run --environment {args.environment} --command /path/to/executable" if candidates else "No executable candidates found; inspect package contents manually.",
+                    "next_step": "distrobridge apps register --id <id> --name <name> --backend container --environment <environment> --family fedora --executable <candidate>" if candidates else "No executable candidates found; inspect package contents manually.",
                 }, indent=2))
             elif args.fedora_action == "run":
                 app_args = args.app_args[1:] if args.app_args[:1] == ["--"] else args.app_args
