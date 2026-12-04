@@ -76,6 +76,10 @@ def environment_container_name(name: str) -> str:
 def _container(
     engine: ContainerEngine, *args: str, timeout: int = 60
 ) -> subprocess.CompletedProcess[str]:
+    if not engine.rootless:
+        raise PermissionError("DistroBridge refuses operations through a rootful container engine")
+    if engine.kind not in {"podman", "docker"}:
+        raise ValueError("Unsupported container engine")
     return _run([engine.command, *args], timeout)
 
 
@@ -117,7 +121,8 @@ def create_environment(
         "run", "--detach", "--name", container_name, "--hostname", container_name,
         "--pull=missing", "--security-opt=no-new-privileges", "--cap-drop=ALL",
         "--cap-add=CHOWN,DAC_OVERRIDE,FOWNER,FSETID,SETGID,SETUID",
-        "--pids-limit=256", "--memory=2g", "--network=bridge",
+        "--pids-limit=256", "--memory=2g", "--memory-swap=2g", "--cpus=2",
+        "--init", "--ipc=private", "--uts=private", "--network=bridge",
     ]
     if engine.kind == "podman":
         args.append("--userns=keep-id")
@@ -176,16 +181,26 @@ def install_deb(
     if copied.returncode != 0:
         raise RuntimeError(copied.stderr.strip() or "Could not copy package into Debian environment")
 
-    update = _container(engine, "exec", container_name, "apt-get", "update", timeout=600)
-    if update.returncode != 0:
-        raise RuntimeError(update.stderr.strip() or "APT index update failed inside container")
+    try:
+        update = _container(engine, "exec", container_name, "apt-get", "update", timeout=600)
+        if update.returncode != 0:
+            raise RuntimeError(update.stderr.strip() or "APT index update failed inside container")
 
-    install = _container(
-        engine, "exec", container_name, "apt-get", "install", "-y",
-        "--no-install-recommends", "/tmp/distrobridge-package.deb", timeout=900,
-    )
-    if install.returncode != 0:
-        raise RuntimeError(install.stderr.strip() or "Package installation failed inside container")
+        install = _container(
+            engine, "exec", container_name, "apt-get", "install", "-y",
+            "--no-install-recommends", "/tmp/distrobridge-package.deb", timeout=900,
+        )
+        if install.returncode != 0:
+            detail = install.stderr.strip() or "APT returned a non-zero exit status"
+            raise RuntimeError(
+                "Package installation failed; the Debian environment may contain partial "
+                f"package-manager changes. Inspect dpkg state before retrying. {detail}"
+            )
+    finally:
+        _container(
+            engine, "exec", container_name, "rm", "-f",
+            "/tmp/distrobridge-package.deb", timeout=15,
+        )
 
 
 def package_executables(
@@ -236,14 +251,11 @@ def run_application(
     command.extend([
         container_name, "env", "HOME=/tmp", executable, *args
     ])
-    if interactive:
-        return subprocess.run([engine.command, *command], check=False, timeout=3600).returncode
-    result = _container(engine, *command, timeout=3600)
-    if result.stdout:
-        print(result.stdout, end="")
-    if result.stderr:
-        print(result.stderr, end="", file=sys.stderr)
-    return result.returncode
+    # Stream application output directly. Capturing arbitrary app output can consume
+    # unbounded memory and may retain secrets in diagnostic buffers.
+    return subprocess.run(
+        [engine.command, *command], check=False, timeout=3600
+    ).returncode
 
 
 def engine_dict(engine: ContainerEngine) -> dict[str, object]:
