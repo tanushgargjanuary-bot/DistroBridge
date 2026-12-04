@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 
 import pytest
@@ -11,7 +12,7 @@ from distrobridge.system import read_os_release
 
 
 pytestmark = pytest.mark.skipif(
-    __import__("os").environ.get("DISTROBRIDGE_ARCH_CONTAINER_TESTS") != "1",
+    os.environ.get("DISTROBRIDGE_ARCH_CONTAINER_TESTS") != "1",
     reason="requires the dedicated Arch Linux userspace CI job",
 )
 
