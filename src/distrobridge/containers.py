@@ -230,12 +230,12 @@ def create_environment(
         if session.wayland_socket:
             args.extend([
                 "--mount",
-                f"type=glob,src={session.wayland_socket},destination={runtime_target},rw=true",
+                f"type=glob,src={session.wayland_socket},destination={runtime_target}",
             ])
         if session.pipewire_socket:
             args.extend([
                 "--mount",
-                f"type=glob,src={session.pipewire_socket},destination={runtime_target},rw=true",
+                f"type=glob,src={session.pipewire_socket},destination={runtime_target}",
             ])
     else:
         args.extend([
