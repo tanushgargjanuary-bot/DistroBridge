@@ -5,6 +5,7 @@ All notable changes to DistroBridge are documented here.
 ## [Unreleased]
 
 ### Added
+- Expand `$ORIGIN` and `${ORIGIN}` in slash-containing ELF `DT_NEEDED` pathnames relative to the declaring executable or shared object; unsupported tokens remain unknown.
 - ELF `DT_NEEDED` entries containing slashes are handled as pathnames; relative pathnames remain unknown when runtime working-directory context is unavailable.
 - Validate non-weak symbol-version requirements throughout the bounded transitive ELF dependency graph, with a shared inspection time budget.
 - Structured ELF preflight evidence for architecture, CPU ISA, interpreter, direct/transitive libraries and symbol-version checks in JSON compatibility output.
