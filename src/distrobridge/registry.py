@@ -33,7 +33,10 @@ class Application:
 
 def data_home() -> Path:
     raw = os.environ.get("XDG_DATA_HOME")
-    return Path(raw).expanduser() if raw else Path.home() / ".local" / "share"
+    candidate = Path(raw).expanduser() if raw else None
+    if candidate is not None and candidate.is_absolute():
+        return candidate
+    return Path.home() / ".local" / "share"
 
 
 def registry_path() -> Path:
@@ -62,6 +65,8 @@ def _validate_record(raw: Any) -> Application:
     for field_name in string_fields:
         if raw.get(field_name) is not None and not isinstance(raw[field_name], str):
             raise TypeError(f"Application {field_name} must be a string or null")
+        if isinstance(raw.get(field_name), str) and "\\x00" in raw[field_name]:
+            raise ValueError(f"Application {field_name} cannot contain NUL bytes")
     arguments = raw.get("arguments", [])
     if not isinstance(arguments, (list, tuple)) or not all(
         isinstance(item, str) and "\\x00" not in item for item in arguments
