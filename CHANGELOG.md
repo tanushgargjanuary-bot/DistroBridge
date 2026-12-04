@@ -5,6 +5,7 @@ All notable changes to DistroBridge are documented here.
 ## [0.8.0] - 2026-12-04
 
 ### Added
+- An explicit --real-desktop acceptance mode that connects disposable Debian clients to the active Wayland compositor and PipeWire server.
 - Explicit, opt-in Wayland and PipeWire Unix-socket forwarding for rootless Podman environments.
 - Host session/socket validation, private container runtime directories, mapped unprivileged UID execution, and stale-socket detection.
 - Real rootless Podman CI coverage for Debian container lifecycle and dummy GUI/audio socket mounts.
