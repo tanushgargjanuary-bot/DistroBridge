@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import struct
+import subprocess
 import zipfile
 from pathlib import Path
 
