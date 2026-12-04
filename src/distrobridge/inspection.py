@@ -256,11 +256,20 @@ def inspect_elf(path: str | Path) -> ElfInfo:
 
                 unresolved: list[str] = []
                 for name in needed:
-                    candidates = (
-                        [str(directory / name) for directory in root_search_dirs]
-                        + cache_paths.get(name, [])
-                        + [str(directory / name) for directory in standard_dirs]
-                    )
+                    if "/" in name:
+                        if not Path(name).is_absolute():
+                            warnings.append(
+                                "Relative DT_NEEDED path depends on runtime working directory: "
+                                + name
+                            )
+                            continue
+                        candidates = [name]
+                    else:
+                        candidates = (
+                            [str(directory / name) for directory in root_search_dirs]
+                            + cache_paths.get(name, [])
+                            + [str(directory / name) for directory in standard_dirs]
+                        )
                     wrong_architecture: list[str] = []
                     match_path = None
                     for candidate in candidates:
@@ -375,12 +384,21 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                     # RPATH is inherited down the dependency chain; RUNPATH applies
                     # only to this object's direct dependencies.
                     for dependency in nested_needed:
-                        candidates = (
-                            [str(directory / dependency) for directory in effective_rpath_dirs]
-                            + [str(directory / dependency) for directory in nested_runpath_dirs]
-                            + cache_paths.get(dependency, [])
-                            + [str(directory / dependency) for directory in standard_dirs]
-                        )
+                        if "/" in dependency:
+                            if not Path(dependency).is_absolute():
+                                transitive_unknown.append(
+                                    "Relative DT_NEEDED path depends on runtime working directory: "
+                                    f"{dependency} required by {parent_path}"
+                                )
+                                continue
+                            candidates = [dependency]
+                        else:
+                            candidates = (
+                                [str(directory / dependency) for directory in effective_rpath_dirs]
+                                + [str(directory / dependency) for directory in nested_runpath_dirs]
+                                + cache_paths.get(dependency, [])
+                                + [str(directory / dependency) for directory in standard_dirs]
+                            )
                         selected = None
                         wrong_arch = []
                         for candidate in candidates:
