@@ -85,9 +85,9 @@ def _validate_icon(path: Path) -> None:
         for key, value in element.attrib.items():
             if key.rsplit("}", 1)[-1].lower() in {"href", "src"} and value and not value.startswith("#"):
                 raise ValueError("SVG icons must not reference external resources")
-            if re.search(r"url\\(\\s*(?!#)", value, re.IGNORECASE):
+            if re.search(r"url\(\s*(?!#)", value, re.IGNORECASE):
                 raise ValueError("SVG icons must not load external style resources")
-        if element.text and ("@import" in element.text.lower() or re.search(r"url\\(\\s*(?!#)", element.text, re.IGNORECASE)):
+        if element.text and ("@import" in element.text.lower() or re.search(r"url\(\s*(?!#)", element.text, re.IGNORECASE)):
             raise ValueError("SVG icons must not load external style resources")
 
 
