@@ -140,7 +140,7 @@ def collect_host_inventory(
                 for line in result.stdout.splitlines():
                     fields = line.split("\t", 2)
                     if len(fields) == 3 and fields[1] not in {"", "<none>"} and fields[2].startswith("ii "):
-                        packages[fields[0]] = fields[1]
+                        packages[fields[0].split(":", 1)[0]] = fields[1]
                 complete = True
             else:
                 warnings.append(result.stderr.strip() or "dpkg-query inventory failed")
