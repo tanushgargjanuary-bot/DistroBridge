@@ -174,7 +174,10 @@ def create_environment(
     approved: bool = False,
     wayland: bool | None = None,
     pipewire: bool | None = None,
+    network: str = "bridge",
 ) -> Environment:
+    if network not in {"bridge", "none"}:
+        raise ValueError("Managed environments support only bridge or none networking")
     if not approved:
         raise PermissionError("Creating a Debian environment requires explicit approval")
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}", image):
@@ -212,7 +215,7 @@ def create_environment(
         "--pull=missing", "--security-opt=no-new-privileges", "--cap-drop=ALL",
         "--cap-add=CHOWN,DAC_OVERRIDE,FOWNER,FSETID,SETGID,SETUID",
         "--pids-limit=256", "--memory=2g", "--memory-swap=2g", "--cpus=2",
-        "--init", "--ipc=private", "--uts=private", "--network=bridge",
+        "--init", "--ipc=private", "--uts=private", f"--network={network}",
     ]
     if engine.kind == "podman":
         if session is None:
@@ -223,7 +226,7 @@ def create_environment(
         runtime_target = "/run/user/65534"
         args.extend([
             "--tmpfs",
-            f"{runtime_target}:rw,noexec,nosuid,nodev,size=1m,mode=0700,uid=65534,gid=65534",
+            f"{runtime_target}:rw,noexec,nosuid,nodev,size=1m,mode=0700",
             "--label", f"io.distrobridge.session.wayland={str(requested_wayland).lower()}",
             "--label", f"io.distrobridge.session.pipewire={str(requested_pipewire).lower()}",
             "--label", f"io.distrobridge.session.uid={session.uid}",
@@ -254,6 +257,12 @@ def create_environment(
     try:
         _assert_debian(engine, container_name)
         if session is not None:
+            owned = _container(
+                engine, "exec", container_name, "chown", "65534:65534", "/run/user/65534",
+                timeout=20,
+            )
+            if owned.returncode != 0:
+                raise RuntimeError(owned.stderr.strip() or "Could not prepare private session runtime directory")
             metadata = _session_metadata(engine, container_name)
             expected = {
                 "wayland": str(requested_wayland).lower(),
