@@ -100,6 +100,7 @@ def _parser() -> argparse.ArgumentParser:
     app_register.add_argument("--working-directory")
     app_register.add_argument("--icon", help="Optional local PNG or safe SVG icon")
     app_register.add_argument("--terminal", action="store_true")
+    app_register.add_argument("--yes", action="store_true", help="Approve registry modification")
 
     app_launch = apps_sub.add_parser("launch", help="Launch a registered application")
     app_launch.add_argument("app_id")
@@ -245,6 +246,9 @@ def main(argv: list[str] | None = None) -> int:
             elif args.apps_action == "show":
                 print(json.dumps(asdict(get_application(args.app_id)), indent=2))
             elif args.apps_action == "register":
+                message = f"Register {args.name!r} as {args.app_id!r} in the persistent DistroBridge application registry?"
+                if not _approve(message, args.yes):
+                    return 1
                 if args.backend == "native":
                     if not args.path:
                         raise ValueError("Native registration requires --path")
