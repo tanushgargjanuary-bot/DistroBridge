@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import struct
 import subprocess
+from pathlib import Path
 
 from distrobridge.inspection import inspect_elf
 
@@ -171,3 +172,71 @@ def test_relative_slash_transitive_needed_path_stays_unknown(tmp_path, monkeypat
     assert not info.transitive_resolved
     assert not info.transitive_missing
     assert any("runtime working directory" in item for item in info.transitive_unknown)
+
+
+def test_origin_token_in_direct_needed_path_resolves_from_executable_directory(tmp_path, monkeypatch):
+    app = tmp_path / "bin" / "app"
+    library = tmp_path / "bin" / "libdemo.so"
+    _write_elf(app)
+    _write_elf(library)
+    output = (
+        " Type: DYN (Position-Independent Executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [$ORIGIN/libdemo.so]\n"
+    )
+    info = _inspect_with_readelf(monkeypatch, app, {"root": output})
+    assert info.resolved == (("$ORIGIN/libdemo.so", str(library)),)
+    assert not info.missing
+
+
+def test_braced_origin_token_in_transitive_needed_path_uses_library_directory(tmp_path, monkeypatch):
+    app = tmp_path / "bin" / "app"
+    root_lib = tmp_path / "bundle" / "libroot.so"
+    nested_lib = tmp_path / "bundle" / "nested" / "libnested.so"
+    for path in (app, root_lib, nested_lib):
+        _write_elf(path)
+    root_output = (
+        " Type: DYN (Position-Independent Executable file)\n"
+        f" 0x0000000000000001 (NEEDED) Shared library: [{root_lib}]\n"
+    )
+    nested_output = (
+        " 0x0000000000000001 (NEEDED) Shared library: [${ORIGIN}/nested/libnested.so]\n"
+    )
+    info = _inspect_with_readelf(
+        monkeypatch,
+        app,
+        {"root": root_output, str(root_lib): nested_output},
+    )
+    assert any(
+        parent == str(root_lib)
+        and name == "${ORIGIN}/nested/libnested.so"
+        and path == str(nested_lib)
+        for parent, name, path in info.transitive_resolved
+    )
+    assert not info.transitive_missing
+
+
+def test_unresolved_dynamic_token_in_needed_path_stays_unknown(tmp_path, monkeypatch):
+    app = tmp_path / "app"
+    _write_elf(app)
+    output = (
+        " Type: DYN (Position-Independent Executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [$LIB/libdemo.so]\n"
+    )
+    info = _inspect_with_readelf(monkeypatch, app, {"root": output})
+    assert not info.resolved
+    assert not info.missing
+    assert any("unresolved dynamic token" in warning for warning in info.warnings)
+
+
+def test_origin_token_uses_absolute_directory_for_relative_executable_path(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    app = Path("bin/app")
+    library = Path("bin/libdemo.so")
+    _write_elf(app)
+    _write_elf(library)
+    output = (
+        " Type: DYN (Position-Independent Executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [$ORIGIN/libdemo.so]\n"
+    )
+    info = _inspect_with_readelf(monkeypatch, app, {"root": output})
+    assert info.resolved == (("$ORIGIN/libdemo.so", str(library.resolve())),)

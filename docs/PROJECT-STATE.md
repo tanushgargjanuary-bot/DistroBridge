@@ -2,15 +2,15 @@
 
 **Product:** DistroBridge — cross-distribution Linux application compatibility manager  
 **Current release line:** 0.10.0 preview  
-**Default branch baseline:** `main` at `bd0fd8f825178ffc4afbd73ab839199720cafd0c` before Phase 25  
-**Current work:** Phase 25 — ELF `DT_NEEDED` pathname semantics (`phase-25-elf-needed-path-semantics`)
+**Default branch baseline:** `main` at `232463b4e2dff4b2019a878a3ea0e1347c55e19f` before Phase 26  
+**Current work:** Phase 26 — `$ORIGIN` in ELF `DT_NEEDED` pathnames (`phase-26-needed-origin-tokens`)
 
 ## Implemented capabilities
 
 - Read-only Debian and RPM package metadata inspection.
 - Native, Debian userspace and Fedora userspace execution strategies with explicit mutation approvals.
 - ELF architecture, byte-order, ABI class, CPU ISA, interpreter, direct/transitive dependency and symbol-version preflight.
-- Bounded ELF dependency traversal with loader search-order and RPATH/RUNPATH inheritance modelling.
+- Bounded ELF dependency traversal with loader search-order, RPATH/RUNPATH inheritance and conservative `DT_NEEDED` pathname handling.
 - Rootless Debian and Fedora container workflows, registry, desktop integration and diagnostics.
 
 ## Safety boundaries
@@ -23,11 +23,11 @@
 
 ## Current change
 
-Phase 25 treats slash-containing `DT_NEEDED` entries as pathnames. Absolute paths are checked exactly. Relative pathnames remain unknown because the eventual process working directory is not established by static inspection. Tests and CI are pending on the phase branch.
+Phase 25 is merged and CI-validated: slash-containing `DT_NEEDED` entries are treated as pathnames; absolute paths are checked exactly and relative paths remain unknown when runtime working-directory context is unavailable. Phase 26 adds `$ORIGIN`/`${ORIGIN}` expansion relative to the declaring ELF object. Phase 26 tests and CI are pending.
 
 ## Next actions
 
-1. Complete Phase 25 unit and CI validation.
+1. Complete Phase 26 unit and CI validation.
 2. Merge only after reviewing the complete diff and test evidence.
 3. Run the documented Arch/Omarchy host acceptance procedure and record exact results.
 4. Continue loader-model coverage only where the dynamic-loader semantics can be represented conservatively.
