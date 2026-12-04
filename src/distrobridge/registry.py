@@ -47,7 +47,7 @@ def _validate_app_id(app_id: str) -> None:
 
 def _validate_record(raw: Any) -> Application:
     if not isinstance(raw, dict):
-        raise ValueError("Application registry entry must be an object")
+        raise TypeError("Application registry entry must be an object")
     required = {"app_id", "name", "backend"}
     if not required.issubset(raw):
         raise ValueError("Application registry entry is missing required fields")
@@ -59,9 +59,9 @@ def _validate_record(raw: Any) -> Application:
         raise ValueError("Application backend must be native or container")
 
     string_fields = ("artifact_path", "environment", "executable", "working_directory", "icon_path", "icon_source", "desktop_entry")
-    for field in string_fields:
-        if raw.get(field) is not None and not isinstance(raw[field], str):
-            raise ValueError(f"Application {field} must be a string or null")
+    for field_name in string_fields:
+        if raw.get(field_name) is not None and not isinstance(raw[field_name], str):
+            raise TypeError(f"Application {field_name} must be a string or null")
     arguments = raw.get("arguments", [])
     if not isinstance(arguments, (list, tuple)) or not all(
         isinstance(item, str) and "\\x00" not in item for item in arguments
@@ -75,7 +75,7 @@ def _validate_record(raw: Any) -> Application:
     installed = raw.get("installed", True)
     terminal = raw.get("terminal", False)
     if not isinstance(installed, bool) or not isinstance(terminal, bool):
-        raise ValueError("Application installed and terminal fields must be boolean")
+        raise TypeError("Application installed and terminal fields must be boolean")
 
     if backend == "native" and not raw.get("artifact_path"):
         raise ValueError("Native applications require artifact_path")
@@ -120,7 +120,7 @@ def load_registry(path: Path | None = None) -> dict[str, Application]:
         raise ValueError("Unsupported or malformed application registry schema")
     entries = payload.get("applications")
     if not isinstance(entries, dict):
-        raise ValueError("Application registry applications field must be an object")
+        raise TypeError("Application registry applications field must be an object")
     result: dict[str, Application] = {}
     for key, value in entries.items():
         app = _validate_record(value)
