@@ -86,6 +86,8 @@ def _read_header(stream: BinaryIO) -> dict[int, tuple[int, list[object]]]:
             raise ValueError(f"Invalid RPM header entry bounds for tag {tag}")
         values: list[object]
         if kind == 0:
+            if count != 0:
+                raise ValueError(f"Invalid RPM null tag count for tag {tag}")
             values = []
         elif kind in (1, 2, 3, 4, 5):
             widths = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8}
