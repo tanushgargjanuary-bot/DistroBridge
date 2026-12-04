@@ -76,3 +76,18 @@ def test_unregister_removes_only_registry_record(tmp_path):
     assert unregister_application("demo", path) == app
     assert payload.read_text(encoding="utf-8") == "keep"
     assert load_registry(path) == {}
+
+
+def test_relative_native_artifact_path_rejected(tmp_path):
+    app = Application("relative", "Relative", "native", artifact_path="../outside")
+    with pytest.raises(ValueError, match="absolute"):
+        register_application(app, tmp_path / "apps.json")
+
+
+def test_container_executable_path_traversal_rejected(tmp_path):
+    app = Application(
+        "escape", "Escape", "container",
+        environment="debian-stable", executable="/usr/bin/../etc/passwd",
+    )
+    with pytest.raises(ValueError, match="allowed absolute"):
+        register_application(app, tmp_path / "apps.json")
