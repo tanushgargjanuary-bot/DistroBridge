@@ -5,7 +5,7 @@ import json
 import os
 import re
 import tempfile
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +28,7 @@ class Application:
     desktop_entry: str | None = None
     installed: bool = True
     terminal: bool = False
-    metadata: dict[str, str] | None = None
+    metadata: dict[str, str] = field(default_factory=dict)
 
 
 def data_home() -> Path:
@@ -63,8 +63,10 @@ def _validate_record(raw: Any) -> Application:
         if raw.get(field) is not None and not isinstance(raw[field], str):
             raise ValueError(f"Application {field} must be a string or null")
     arguments = raw.get("arguments", [])
-    if not isinstance(arguments, (list, tuple)) or not all(isinstance(item, str) for item in arguments):
-        raise ValueError("Application arguments must be a list of strings")
+    if not isinstance(arguments, (list, tuple)) or not all(
+        isinstance(item, str) and "\\x00" not in item for item in arguments
+    ):
+        raise ValueError("Application arguments must be strings without NUL bytes")
     metadata = raw.get("metadata") or {}
     if not isinstance(metadata, dict) or not all(
         isinstance(key, str) and isinstance(value, str) for key, value in metadata.items()
