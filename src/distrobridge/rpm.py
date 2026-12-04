@@ -92,6 +92,8 @@ def _read_header(stream: BinaryIO) -> dict[int, tuple[int, list[object]]]:
             values = list(struct.unpack(f">{count}{fmt}", store[position:end])) if count else []
         elif kind in (6, 8, 9):
             if kind == 6:
+                if count != 1:
+                    raise ValueError(f"Invalid RPM scalar string count for tag {tag}")
                 end = store.find(b"\0", position)
                 if end < 0 or end - position > MAX_STRING:
                     raise ValueError(f"Invalid RPM string tag {tag}")
