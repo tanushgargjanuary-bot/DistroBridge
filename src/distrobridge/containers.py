@@ -211,18 +211,34 @@ def package_executables(
 
 
 def run_application(
-    engine: ContainerEngine, container_name: str, executable: str, args: Sequence[str] = ()
+    engine: ContainerEngine,
+    container_name: str,
+    executable: str,
+    args: Sequence[str] = (),
+    *,
+    working_directory: str | None = None,
+    interactive: bool = False,
 ) -> int:
     if (
         not executable.startswith(("/usr/bin/", "/usr/games/", "/opt/"))
         or ".." in Path(executable).parts
     ):
         raise ValueError("Application executable must be an absolute path inside an allowed application directory")
-
-    result = _container(
-        engine, "exec", "--user", "65534:65534", container_name,
-        "env", "HOME=/tmp", executable, *args, timeout=3600,
-    )
+    command = ["exec"]
+    if interactive:
+        command.extend(["--interactive", "--tty"])
+    command.extend(["--user", "65534:65534"])
+    if working_directory is not None:
+        if not working_directory.startswith("/") or ".." in Path(working_directory).parts:
+            raise ValueError("Container working directory must be a safe absolute path")
+        command.extend(["--workdir", working_directory])
+    _assert_debian(engine, container_name)
+    command.extend([
+        container_name, "env", "HOME=/tmp", executable, *args
+    ])
+    if interactive:
+        return subprocess.run([engine.command, *command], check=False, timeout=3600).returncode
+    result = _container(engine, *command, timeout=3600)
     if result.stdout:
         print(result.stdout, end="")
     if result.stderr:
