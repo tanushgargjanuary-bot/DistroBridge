@@ -5,6 +5,7 @@ All notable changes to DistroBridge are documented here.
 ## [Unreleased]
 
 ### Added
+- ELF GNU property notes are inspected for x86-64-v2/v3/v4 requirements and compared with Linux host CPU flags; unsupported requirements are blocked because containers share the host CPU.
 - ELF compatibility analysis now compares required non-weak shared-library symbol-version names with definitions exported by the selected host libraries; incomplete evidence remains unknown.
 - Debian version constraints are evaluated with dpkg-compatible ordering against installed Debian-family package versions; Arch package versions remain un-compared and ABI compatibility remains explicitly unknown.
 - Opt-in Wayland and PipeWire socket forwarding for rootless Fedora 45 environments.

@@ -58,3 +58,8 @@ Debian version relations are evaluated with dpkg-compatible ordering only when t
 - Debian dependency version predicates can be checked against Debian-family host package versions; this does not prove ABI compatibility or complete dependency satisfiability. Arch package versions remain unknown against Debian predicates.
 - Package-name mappings are candidates, not ABI proof.
 - Wayland and PipeWire forwarding require rootless Podman and explicit environment-creation flags for Debian and Fedora. Real-host GUI/audio smoke tests are still required before v1.0. X11, PulseAudio, DBus, portals, clipboard and GPU acceleration are unsupported.
+
+
+## CPU instruction-set compatibility
+
+ELF GNU property notes declaring x86-64-v2, v3 or v4 requirements are compared with effective flags exposed by Linux `/proc/cpuinfo`. A missing required feature blocks native execution. A Debian/Fedora userspace container shares the host CPU and cannot repair an unsupported instruction-set requirement. Missing CPU evidence remains unknown; this check applies only to x86-64 GNU property declarations.

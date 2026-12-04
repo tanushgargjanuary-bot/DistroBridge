@@ -49,6 +49,34 @@ DEBIAN_TO_HOST: dict[str, tuple[str, ...]] = {
 RUN_TIMEOUT_SECONDS = 10
 MAX_COMMAND_OUTPUT = 2 * 1024 * 1024
 
+X86_64_ISA_FLAGS: dict[str, set[str]] = {
+    "x86-64-v2": {"cx16", "lahf_lm", "popcnt", "pni", "ssse3", "sse4_1", "sse4_2"},
+    "x86-64-v3": {"cx16", "lahf_lm", "popcnt", "pni", "ssse3", "sse4_1", "sse4_2",
+                  "avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "abm", "movbe", "xsave"},
+    "x86-64-v4": {"cx16", "lahf_lm", "popcnt", "pni", "ssse3", "sse4_1", "sse4_2",
+                  "avx", "avx2", "bmi1", "bmi2", "f16c", "fma", "abm", "movbe", "xsave",
+                  "avx512f", "avx512bw", "avx512cd", "avx512dq", "avx512vl"},
+}
+
+
+def read_host_cpu_flags(cpuinfo_path: str | Path = "/proc/cpuinfo") -> set[str] | None:
+    """Return CPU features common to every reported processor on this Linux host."""
+    try:
+        content = Path(cpuinfo_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    processor_flags: list[set[str]] = []
+    for line in content.splitlines():
+        key, separator, value = line.partition(":")
+        if separator and key.strip().lower() in {"flags", "features"}:
+            flags = set(value.lower().split())
+            if flags:
+                processor_flags.append(flags)
+    if not processor_flags:
+        return None
+    # Heterogeneous systems must satisfy the requirement on every schedulable CPU.
+    return set.intersection(*processor_flags)
+
 
 @dataclass(frozen=True)
 class HostInventory:
@@ -339,6 +367,7 @@ def analyze_elf_strategy(
     *,
     host_architecture: str | None = None,
     inspector: Callable[[str | Path], ElfInfo] = inspect_elf,
+    cpu_flags: set[str] | None = None,
 ) -> StrategyReport:
     """Select a strategy from conservative ELF metadata evidence."""
     info = inspector(path)
@@ -368,6 +397,22 @@ def analyze_elf_strategy(
             (), (), (), (), (), False,
             ("A Debian userspace container does not emulate another CPU architecture.",),
         )
+    if info.isa_level:
+        flags = cpu_flags if cpu_flags is not None else read_host_cpu_flags()
+        required = X86_64_ISA_FLAGS.get(info.isa_level)
+        if machine_alias != "x86_64":
+            return StrategyReport("unknown", "low", ("Inconsistent x86 ISA metadata for a non-x86_64 ELF.",),
+                (), (), (), ("Inconsistent ELF ISA metadata",), (), False,
+                ("GNU x86 ISA properties apply only to x86-64 execution.",))
+        if required is None or flags is None:
+            return StrategyReport("unknown", "low", ("Host CPU ISA capability could not be established.",),
+                (), (), (), ("Host CPU ISA features unavailable",), (), False,
+                ("CPU feature evidence is missing or incomplete.",))
+        if not required.issubset(flags):
+            return StrategyReport("blocked", "high",
+                (f"Application requires {info.isa_level}, which the host CPU does not expose.",),
+                (), (info.isa_level,), (), (), (), False,
+                ("Containers share the host CPU and cannot supply missing instruction-set features.",))
     if info.interpreter and not Path(info.interpreter).exists():
         return StrategyReport(
             "container", "conditional",
