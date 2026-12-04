@@ -15,7 +15,7 @@ case "${1-}" in
     printf '%s\n' "Usage: $0 [--real-container|--real-desktop|--real-fedora]"
     printf '%s\n' "Runs host diagnostics, unit/integration tests, and user install smoke tests."
     printf '%s\n' "--real-container tests a real rootless Debian container and dummy session sockets."
-    printf '%s\n' "--real-desktop connects a temporary container to active Wayland and PipeWire servers."
+    printf '%s\n' "--real-desktop tests real Wayland/PipeWire protocols in temporary Debian and Fedora containers."
     printf '%s\n' "--real-fedora builds, inspects, installs and executes a local RPM inside a temporary Fedora 45 container."
     exit 0
     ;;
@@ -65,7 +65,7 @@ if [ "$REAL_FEDORA" -eq 1 ]; then
   DISTROBRIDGE_REAL_FEDORA_TESTS=1 python3 -m pytest -q tests/test_real_fedora_integration.py
 elif [ "$REAL_DESKTOP" -eq 1 ]; then
   printf '%s\n' "== Explicit real Wayland/PipeWire protocol test =="
-  printf '%s\n' "A temporary Debian container will connect to the active desktop/audio services and install client utilities."
+  printf '%s\n' "Temporary Debian and Fedora containers will connect to the active desktop/audio services and install protocol clients."
   DISTROBRIDGE_REAL_CONTAINER_TESTS=1 DISTROBRIDGE_REAL_DESKTOP_TESTS=1 python3 -m pytest -q tests/test_real_container_integration.py
   DISTROBRIDGE_REAL_FEDORA_DESKTOP_TESTS=1 python3 -m pytest -q tests/test_real_fedora_desktop.py
 elif [ "$REAL_CONTAINER" -eq 1 ]; then
