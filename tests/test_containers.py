@@ -8,6 +8,7 @@ from distrobridge.containers import (
     ContainerEngine,
     create_environment,
     environment_container_name,
+    install_deb,
     run_application,
 )
 
@@ -127,3 +128,29 @@ def test_rootful_engine_is_rejected_before_any_container_operation(monkeypatch):
     with pytest.raises(PermissionError, match="rootful"):
         create_environment(engine, "unsafe", approved=True)
     assert called is False
+
+
+
+def test_failed_package_install_reports_partial_state_and_cleans_uploaded_deb(tmp_path, monkeypatch):
+    package = tmp_path / "sample.deb"
+    package.write_bytes(b"deb")
+    calls = []
+
+    def fake_container(engine, *args, timeout=60):
+        calls.append(args)
+        if args[:3] == ("exec", "distrobridge-test", "cat"):
+            return subprocess.CompletedProcess(args, 0, "ID=debian\n", "")
+        if args[:3] == ("exec", "distrobridge-test", "apt-get") and args[3] == "update":
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if args[:3] == ("exec", "distrobridge-test", "apt-get") and args[3] == "install":
+            return subprocess.CompletedProcess(args, 1, "", "dpkg interrupted")
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr("distrobridge.containers._container", fake_container)
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    with pytest.raises(RuntimeError, match="partial package-manager changes"):
+        install_deb(engine, "distrobridge-test", package, approved=True)
+    assert any(
+        args[:5] == ("exec", "distrobridge-test", "rm", "-f", "/tmp/distrobridge-package.deb")
+        for args in calls
+    )
