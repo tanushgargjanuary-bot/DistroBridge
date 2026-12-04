@@ -4,19 +4,19 @@ build-backend = "hatchling.build"
 
 [project]
 name = "distrobridge"
-version = "0.1.0"
+version = "0.2.0"
 description = "An intelligent cross-distribution Linux application compatibility manager"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
 authors = [{ name = "DistroBridge contributors" }]
-dependencies = ["typer>=0.12,<1.0", "rich>=13.7,<15.0"]
+dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.6"]
 
 [project.scripts]
-distrobridge = "distrobridge.cli:app"
+distrobridge = "distrobridge.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/distrobridge"]
