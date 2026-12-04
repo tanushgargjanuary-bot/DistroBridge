@@ -58,11 +58,11 @@ test ! -e "$TMP_ROOT/prefix/bin/distrobridge"
 printf '%s\n' "User install/reinstall/uninstall: PASS"
 
 if [ "$REAL_DESKTOP" -eq 1 ]; then
-  printf '%s\n' "== Explicit real Wayland/PipeWire protocol test ==
+  printf '%s\n' "== Explicit real Wayland/PipeWire protocol test =="
   printf '%s\n' "A temporary Debian container will connect to the active desktop/audio services and install client utilities."
   DISTROBRIDGE_REAL_CONTAINER_TESTS=1 DISTROBRIDGE_REAL_DESKTOP_TESTS=1 python3 -m pytest -q tests/test_real_container_integration.py
 elif [ "$REAL_CONTAINER" -eq 1 ]; then
-  printf '%s\n' "== Explicit real rootless-container test ==
+  printf '%s\n' "== Explicit real rootless-container test =="
   DISTROBRIDGE_REAL_CONTAINER_TESTS=1 python3 -m pytest -q tests/test_real_container_integration.py
 else
   printf '%s\n' "Real container lifecycle: NOT RUN (pass --real-container or --real-desktop to opt in)"
