@@ -43,6 +43,68 @@ def _deb(
     return path
 
 
+
+def _control_tar(control: str) -> bytes:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:") as archive:
+        payload = control.encode()
+        info = tarfile.TarInfo("./control")
+        info.size = len(payload)
+        archive.addfile(info, io.BytesIO(payload))
+    return buffer.getvalue()
+
+
+def test_inspect_zstd_control_archive_with_bounded_external_decoder(tmp_path, monkeypatch):
+    decoder_dir = tmp_path / "bin"
+    decoder_dir.mkdir()
+    decoder = decoder_dir / "zstd"
+    decoder.write_text("#!/bin/sh\ncat\n")
+    decoder.chmod(0o755)
+    monkeypatch.setenv("PATH", str(decoder_dir))
+    package = (
+        b"!<arch>\n"
+        + _ar_member("debian-binary", b"2.0\n")
+        + _ar_member(
+            "control.tar.zst",
+            _control_tar("Package: zstd-demo\nVersion: 1.0-1\nArchitecture: amd64\n"),
+        )
+        + _ar_member("data.tar.gz", b"")
+    )
+    path = tmp_path / "zstd-demo.deb"
+    path.write_bytes(package)
+    inspected = inspect_deb(path)
+    assert inspected.package == "zstd-demo"
+    assert inspected.version == "1.0-1"
+
+
+def test_zstd_control_archive_requires_decoder(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "")
+    package = (
+        b"!<arch>\n"
+        + _ar_member("debian-binary", b"2.0\n")
+        + _ar_member("control.tar.zst", b"not-zstd")
+        + _ar_member("data.tar.gz", b"")
+    )
+    path = tmp_path / "missing-zstd.deb"
+    path.write_bytes(package)
+    with pytest.raises(ValueError, match="optional zstd executable"):
+        inspect_deb(path)
+
+
+def test_zstd_control_archive_output_limit_is_enforced(tmp_path, monkeypatch):
+    import distrobridge.debian as debian
+
+    decoder_dir = tmp_path / "bin"
+    decoder_dir.mkdir()
+    decoder = decoder_dir / "zstd"
+    decoder.write_text("#!/bin/sh\nhead -c 4096 /dev/zero\n")
+    decoder.chmod(0o755)
+    monkeypatch.setenv("PATH", str(decoder_dir))
+    monkeypatch.setattr(debian, "MAX_CONTROL_ARCHIVE", 128)
+    with pytest.raises(ValueError, match="size limit"):
+        debian._control_archive_bytes(".zst", b"input")
+
+
 def test_parse_dependency_groups_and_alternatives():
     groups = parse_dependencies("libc6 (>= 2.34), libssl3 | libssl1.1, zlib1g:any")
     assert len(groups) == 3
