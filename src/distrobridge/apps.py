@@ -11,10 +11,10 @@ from distrobridge.containers import (
     environment_container_name,
     run_application,
 )
-from distrobridge.fedora import run_fedora_application
 from distrobridge.desktop import install_desktop_entry, remove_desktop_entry
 from distrobridge.detection import detect_file
 from distrobridge.engine import execute_plan, plan_execution
+from distrobridge.fedora import run_fedora_application
 from distrobridge.registry import (
     Application,
     get_application,
@@ -148,7 +148,12 @@ def launch_application(app_id: str, arguments: Sequence[str] = ()) -> int:
         if engine is None:
             raise RuntimeError("A supported rootless Podman or Docker engine is required")
         family = app.environment_family or "debian"
-        runner = run_fedora_application if family == "fedora" else run_application
+        if family == "debian":
+            runner = run_application
+        elif family == "fedora":
+            runner = run_fedora_application
+        else:
+            raise ValueError(f"Unsupported registered container family: {family!r}")
         return runner(
             engine,
             environment_container_name(app.environment),
