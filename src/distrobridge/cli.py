@@ -11,6 +11,7 @@ from pathlib import Path
 
 from distrobridge import __version__
 from distrobridge.backends import select_backend
+from distrobridge.registry import get_application
 from distrobridge.apps import (
     install_app_desktop,
     launch_application,
@@ -242,9 +243,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.apps_action == "list":
                 print(json.dumps(list_applications(), indent=2))
             elif args.apps_action == "show":
-                from dataclasses import asdict as _asdict
-                from distrobridge.registry import get_application
-                print(json.dumps(_asdict(get_application(args.app_id)), indent=2))
+                print(json.dumps(asdict(get_application(args.app_id)), indent=2))
             elif args.apps_action == "register":
                 if args.backend == "native":
                     if not args.path:
@@ -266,8 +265,7 @@ def main(argv: list[str] | None = None) -> int:
                         icon_path=args.icon,
                         terminal=args.terminal,
                     )
-                from dataclasses import asdict as _asdict
-                print(json.dumps(_asdict(app), indent=2))
+                print(json.dumps(asdict(app), indent=2))
             elif args.apps_action == "launch":
                 app_args = args.app_args[1:] if args.app_args[:1] == ["--"] else args.app_args
                 return launch_application(args.app_id, app_args)
@@ -275,16 +273,14 @@ def main(argv: list[str] | None = None) -> int:
                 message = f"Create a DistroBridge launcher for {args.app_id!r} in the user's applications menu?"
                 if not _approve(message, args.yes):
                     return 1
-                from dataclasses import asdict as _asdict
                 app = install_app_desktop(args.app_id, args.icon)
-                print(json.dumps(_asdict(app), indent=2))
+                print(json.dumps(asdict(app), indent=2))
             elif args.apps_action == "desktop-remove":
                 message = f"Remove DistroBridge's desktop entry, launcher wrapper and managed icon for {args.app_id!r}?"
                 if not _approve(message, args.yes):
                     return 1
-                from dataclasses import asdict as _asdict
                 app = remove_app_desktop(args.app_id)
-                print(json.dumps(_asdict(app), indent=2))
+                print(json.dumps(asdict(app), indent=2))
             elif args.apps_action == "remove":
                 message = f"Remove registry entry and DistroBridge-managed desktop assets for {args.app_id!r}? The application payload and container will be preserved."
                 if not _approve(message, args.yes):
