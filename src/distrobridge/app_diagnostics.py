@@ -9,6 +9,9 @@ from pathlib import Path
 from distrobridge.containers import (
     _container,
     _inspect,
+    _session_enabled,
+    _session_metadata,
+    _validate_forwarded_session,
     detect_container_engine,
     environment_container_name,
 )
@@ -238,6 +241,22 @@ def diagnose_application(app: Application) -> list[Finding]:
                     f"The registered executable is not present or executable in the {expected_id.title()} container.",
                     (app.executable or "",), action="Install the application package in this environment or correct the executable path.",
                 ))
+
+            if family == "fedora":
+                metadata = _session_metadata(engine, container_name)
+                if (
+                    _session_enabled(metadata, "wayland")
+                    or _session_enabled(metadata, "pipewire")
+                ):
+                    try:
+                        _validate_forwarded_session(engine, container_name, metadata)
+                    except (OSError, PermissionError, RuntimeError, ValueError) as exc:
+                        findings.append(_finding(
+                            "FEDORA_SESSION_STALE", "error", subject,
+                            "The Fedora environment's forwarded desktop/audio session is stale or no longer matches the active host session.",
+                            (type(exc).__name__, str(exc)[:240]),
+                            action="Remove and recreate the Fedora environment from the current desktop session.",
+                        ))
         except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
             findings.append(_finding(
                 "CONTAINER_DIAGNOSTIC_FAILED", "warning", subject,
