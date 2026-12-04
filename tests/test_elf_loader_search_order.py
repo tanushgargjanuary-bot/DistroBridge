@@ -261,14 +261,14 @@ def test_origin_runpath_is_absolute_for_relative_executable_path(tmp_path, monke
 def test_transitive_origin_rpath_is_absolute_for_relative_executable_path(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     app = Path("bin/app")
-    root_lib = Path("bundle/libroot.so")
-    nested_lib = Path("bundle/nested/libnested.so")
+    root_lib = Path("bin/bundle/libroot.so")
+    nested_lib = Path("bin/bundle/nested/libnested.so")
     for path in (app, root_lib, nested_lib):
         _write_elf(path)
     root_output = (
         " Type: DYN (Position-independent executable file)\n"
         " 0x0000000000000001 (NEEDED) Shared library: [libroot.so]\n"
-        " 0x000000000000000f (RPATH) Library rpath: [$ORIGIN/../bundle]\n"
+        " 0x000000000000000f (RPATH) Library rpath: [$ORIGIN/bundle]\n"
     )
     nested_output = (
         " 0x0000000000000001 (NEEDED) Shared library: [libnested.so]\n"
