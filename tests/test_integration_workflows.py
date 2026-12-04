@@ -46,7 +46,7 @@ def test_end_to_end_native_application_management(tmp_path, monkeypatch, capsys)
 
     monkeypatch.setattr(apps, "execute_plan", fake_execute)
     assert main(["apps", "launch", "workflow-demo", "--", "two words", "--flag"]) == 23
-    assert captured["arguments"] == ["two words", "--flag"]
+    assert captured["arguments"] == ("two words", "--flag")
 
     assert main(["apps", "remove", "workflow-demo", "--yes"]) == 0
     assert not desktop_entry.exists()
