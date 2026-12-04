@@ -138,7 +138,7 @@ def parse_x86_isa_requirement(output: str) -> str | None:
 
 def _expand_origin_tokens(value: str, origin: Path) -> str | None:
     """Expand supported ORIGIN tokens using an absolute declaring-object directory."""
-    if "$ORIGIN" not in value:
+    if "$ORIGIN" not in value and "${ORIGIN}" not in value:
         return value
     try:
         origin_directory = str(origin.resolve())
