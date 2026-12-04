@@ -223,6 +223,7 @@ def test_create_environment_can_opt_in_to_individual_wayland_and_pipewire_socket
         assert environment.pipewire is True
         assert "--userns=keep-id:uid=65534,gid=65534" in command
         assert "--tmpfs" in command
+        assert any("chown" in call for call in calls)
         mounts = [
             command[index + 1]
             for index, value in enumerate(command[:-1])
@@ -367,3 +368,10 @@ def test_environment_create_cli_parses_explicit_session_flags():
     ])
     assert args.wayland is True
     assert args.pipewire is True
+
+
+
+def test_create_environment_rejects_unsupported_network_modes():
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    with pytest.raises(ValueError, match="bridge or none"):
+        create_environment(engine, "bad-network", approved=True, network="host")
