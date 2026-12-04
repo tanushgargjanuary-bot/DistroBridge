@@ -179,8 +179,8 @@ def test_origin_token_in_direct_needed_path_resolves_from_executable_directory(t
     _write_elf(app)
     _write_elf(library)
     output = (
-        " Type: DYN (Position-Independent Executable file)\\n"
-        " 0x0000000000000001 (NEEDED) Shared library: [$ORIGIN/libdemo.so]\\n"
+        " Type: DYN (Position-Independent Executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [$ORIGIN/libdemo.so]\n"
     )
     info = _inspect_with_readelf(monkeypatch, app, {"root": output})
     assert info.resolved == (("$ORIGIN/libdemo.so", str(library)),)
@@ -194,11 +194,11 @@ def test_braced_origin_token_in_transitive_needed_path_uses_library_directory(tm
     for path in (app, root_lib, nested_lib):
         _write_elf(path)
     root_output = (
-        " Type: DYN (Position-Independent Executable file)\\n"
-        f" 0x0000000000000001 (NEEDED) Shared library: [{root_lib}]\\n"
+        " Type: DYN (Position-Independent Executable file)\n"
+        f" 0x0000000000000001 (NEEDED) Shared library: [{root_lib}]\n"
     )
     nested_output = (
-        " 0x0000000000000001 (NEEDED) Shared library: [${ORIGIN}/nested/libnested.so]\\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [${ORIGIN}/nested/libnested.so]\n"
     )
     info = _inspect_with_readelf(
         monkeypatch,
@@ -218,8 +218,8 @@ def test_unresolved_dynamic_token_in_needed_path_stays_unknown(tmp_path, monkeyp
     app = tmp_path / "app"
     _write_elf(app)
     output = (
-        " Type: DYN (Position-Independent Executable file)\\n"
-        " 0x0000000000000001 (NEEDED) Shared library: [$LIB/libdemo.so]\\n"
+        " Type: DYN (Position-Independent Executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [$LIB/libdemo.so]\n"
     )
     info = _inspect_with_readelf(monkeypatch, app, {"root": output})
     assert not info.resolved
