@@ -256,6 +256,14 @@ This reports host details, runs the test suite, and verifies user install/reinst
 ./scripts/acceptance.sh --real-fedora-desktop
 ~~~
 
+For a real Arch Linux or Omarchy host, run the explicit read-only package-inventory check:
+
+~~~bash
+./scripts/acceptance.sh --arch-host
+~~~
+
+This verifies the host distribution identity and queries the installed package database with `pacman -Q`. The general harness also creates and removes a temporary user-install prefix. It does not install host packages, refresh repositories, create containers or modify desktop integration. This is host evidence; the Arch container CI job is not a substitute.
+
 The Fedora acceptance test creates a temporary Fedora 45 container, builds a small local RPM, inspects it on the host, installs it through DNF, launches its executable as UID 65534, and removes the container. It requires rootless Podman and `slirp4netns`.
 
 For an actual connection test against the active Wayland compositor and PipeWire server, use this only on a trusted, active desktop session. It installs client utilities in a temporary Debian container and exposes the requested sockets to that container:
