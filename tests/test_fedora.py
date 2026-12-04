@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from distrobridge.containers import ContainerEngine
+from distrobridge.session import HostSession
 from distrobridge.fedora import (
     DEFAULT_FEDORA_IMAGE,
     create_fedora_environment,
@@ -132,6 +133,10 @@ def test_fedora_run_uses_unprivileged_user(monkeypatch):
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr("distrobridge.fedora._assert_fedora", lambda *args: None)
+    monkeypatch.setattr(
+        "distrobridge.fedora._session_metadata",
+        lambda *args: {"wayland": "false", "pipewire": "false"},
+    )
     monkeypatch.setattr("distrobridge.fedora.subprocess.run", fake_run)
     assert run_fedora_application(
         ENGINE, "container", "/usr/bin/demo", ["--version"],
@@ -169,3 +174,100 @@ def test_fedora_assertion_requires_ownership_label(monkeypatch):
     monkeypatch.setattr("distrobridge.fedora._inspect", lambda *args: "debian")
     with pytest.raises(RuntimeError, match="DistroBridge Fedora"):
         _assert_fedora(ENGINE, "container")
+
+
+
+def test_create_fedora_environment_mounts_only_requested_session_sockets(tmp_path, monkeypatch):
+    runtime = tmp_path / "runtime"
+    wayland_socket = runtime / "wayland-test"
+    pipewire_socket = runtime / "pipewire-0"
+    session = HostSession(
+        1000, 1000, runtime, "wayland-test", wayland_socket, pipewire_socket,
+    )
+    calls = []
+
+    def fake_container(engine, *args, timeout=60):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    metadata = {
+        "wayland": "true",
+        "pipewire": "true",
+        "uid": "1000",
+        "gid": "1000",
+        "runtime_dir": str(runtime),
+        "wayland_display": "wayland-test",
+    }
+    monkeypatch.setattr("distrobridge.fedora._inspect", lambda *args: None)
+    monkeypatch.setattr("distrobridge.fedora._assert_fedora", lambda *args: None)
+    monkeypatch.setattr("distrobridge.fedora._container", fake_container)
+    monkeypatch.setattr("distrobridge.fedora.discover_host_session", lambda **kwargs: session)
+    monkeypatch.setattr("distrobridge.fedora._session_metadata", lambda *args: metadata)
+    monkeypatch.setattr(
+        "distrobridge.fedora._validate_forwarded_session",
+        lambda *args: (65534, 65534, "/run/user/65534", []),
+    )
+
+    environment = create_fedora_environment(
+        ENGINE, "fedora-desktop", approved=True, wayland=True, pipewire=True,
+    )
+    command = calls[0]
+    assert "--userns=keep-id:uid=65534,gid=65534" in command
+    assert command[command.index("--tmpfs") + 1].startswith("/run/user/65534:")
+    mounts = [
+        command[index + 1]
+        for index, value in enumerate(command[:-1])
+        if value == "--mount"
+    ]
+    assert mounts == [
+        f"type=glob,src={wayland_socket},destination=/run/user/65534",
+        f"type=glob,src={pipewire_socket},destination=/run/user/65534",
+    ]
+    assert str(runtime) not in " ".join(mounts)
+    assert any("chown" in call for call in calls)
+    assert environment.wayland is True
+    assert environment.pipewire is True
+    assert environment.family == "fedora"
+
+
+def test_fedora_launch_passes_only_requested_session_variables(monkeypatch):
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0)
+
+    metadata = {
+        "wayland": "true",
+        "pipewire": "true",
+        "uid": "1000",
+        "gid": "1000",
+        "runtime_dir": "/run/user/1000",
+        "wayland_display": "wayland-0",
+    }
+    monkeypatch.setattr("distrobridge.fedora._assert_fedora", lambda *args: None)
+    monkeypatch.setattr("distrobridge.fedora._session_metadata", lambda *args: metadata)
+    monkeypatch.setattr(
+        "distrobridge.fedora._validate_forwarded_session",
+        lambda *args: (65534, 65534, "/run/user/65534", []),
+    )
+    monkeypatch.setattr("distrobridge.fedora.subprocess.run", fake_run)
+
+    assert run_fedora_application(ENGINE, "container", "/usr/bin/demo") == 0
+    command = calls[0]
+    assert command[command.index("--user") + 1] == "65534:65534"
+    assert "XDG_RUNTIME_DIR=/run/user/65534" in command
+    assert "WAYLAND_DISPLAY=wayland-0" in command
+    assert "PIPEWIRE_REMOTE=pipewire-0" in command
+    assert not any("DBUS_SESSION_BUS_ADDRESS" in item for item in command)
+
+
+def test_fedora_session_cli_flags_are_optional_and_explicit():
+    from distrobridge.cli import _parser
+
+    create = _parser().parse_args(["fedora", "create", "desktop", "--wayland"])
+    assert create.wayland is True
+    assert create.pipewire is None
+    install = _parser().parse_args(["fedora", "install", "demo.rpm", "--pipewire"])
+    assert install.wayland is None
+    assert install.pipewire is True
