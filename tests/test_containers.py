@@ -54,7 +54,7 @@ def test_run_application_verifies_debian_and_preserves_arguments(monkeypatch):
     def fake_container(engine, *args, timeout=60):
         calls.append((args, timeout))
         if args[:3] == ("exec", "distrobridge-test", "cat"):
-            return subprocess.CompletedProcess(args, 0, "ID=debian\\n", "")
+            return subprocess.CompletedProcess(args, 0, "ID=debian\n", "")
         return subprocess.CompletedProcess(args, 9, "out", "err")
 
     monkeypatch.setattr("distrobridge.containers._container", fake_container)
@@ -83,7 +83,7 @@ def test_interactive_container_application_uses_host_tty(monkeypatch):
     captured = {}
 
     def fake_container(engine, *args, timeout=60):
-        return subprocess.CompletedProcess(args, 0, "ID=debian\\n", "")
+        return subprocess.CompletedProcess(args, 0, "ID=debian\n", "")
 
     def fake_run(command, **kwargs):
         captured["command"] = command
