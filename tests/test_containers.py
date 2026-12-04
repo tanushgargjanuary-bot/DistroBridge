@@ -207,15 +207,16 @@ def test_create_environment_can_opt_in_to_individual_wayland_and_pipewire_socket
         assert environment.pipewire is True
         assert "--userns=keep-id" in command
         assert "--tmpfs" in command
-        assert str(runtime / "wayland-0") + f":/run/user/{os.getuid()}/wayland-0:rw" in command
-        assert str(runtime / "pipewire-0") + f":/run/user/{os.getuid()}/pipewire-0:rw" in command
-        volumes = [
+        mounts = [
             command[index + 1]
             for index, value in enumerate(command[:-1])
-            if value == "--volume"
+            if value == "--mount"
         ]
-        assert len(volumes) == 2
-        assert all(value.split(":", 1)[0] != str(runtime) for value in volumes)
+        assert mounts == [
+            f"type=glob,src={runtime / 'wayland-0'},destination=/run/user/{os.getuid()}",
+            f"type=glob,src={runtime / 'pipewire-0'},destination=/run/user/{os.getuid()}",
+        ]
+        assert all(str(runtime) not in value or value.startswith("type=glob,src=") for value in mounts)
         assert "io.distrobridge.session.wayland=true" in command
         assert "io.distrobridge.session.pipewire=true" in command
     finally:
