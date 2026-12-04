@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import struct
 import subprocess
+from pathlib import Path
 
 from distrobridge.inspection import inspect_elf
 
@@ -225,3 +226,17 @@ def test_unresolved_dynamic_token_in_needed_path_stays_unknown(tmp_path, monkeyp
     assert not info.resolved
     assert not info.missing
     assert any("unresolved dynamic token" in warning for warning in info.warnings)
+
+
+def test_origin_token_uses_absolute_directory_for_relative_executable_path(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    app = Path("bin/app")
+    library = Path("bin/libdemo.so")
+    _write_elf(app)
+    _write_elf(library)
+    output = (
+        " Type: DYN (Position-Independent Executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [$ORIGIN/libdemo.so]\n"
+    )
+    info = _inspect_with_readelf(monkeypatch, app, {"root": output})
+    assert info.resolved == (("$ORIGIN/libdemo.so", str(library.resolve())),)
