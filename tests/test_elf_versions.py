@@ -164,7 +164,7 @@ def test_cpu_flags_reader_uses_intersection_for_heterogeneous_hosts(tmp_path):
     from distrobridge.dependency_resolution import read_host_cpu_flags
     cpuinfo = tmp_path / "cpuinfo"
     cpuinfo.write_text(
-        "processor : 0\\nflags : sse4_2 avx avx2\\n"
-        "processor : 1\\nflags : sse4_2 avx\\n"
+        "processor : 0\nflags : sse4_2 avx avx2\n"
+        "processor : 1\nflags : sse4_2 avx\n"
     )
     assert read_host_cpu_flags(cpuinfo) == {"sse4_2", "avx"}
