@@ -347,6 +347,15 @@ def analyze_elf_strategy(
             (), (info.interpreter,), (), (), ("Test the binary in a compatible userspace.",), False,
             ("A container can provide a userspace interpreter only when CPU architecture and kernel interfaces match.",),
         )
+    if info.incompatible:
+        incompatible_names = tuple(dict.fromkeys(name for name, _ in info.incompatible))
+        paths = tuple(f"{name}: {path}" for name, path in info.incompatible)
+        return StrategyReport(
+            "container", "conditional",
+            ("Candidate shared libraries were found, but their ELF class or machine does not match the application.",),
+            (), incompatible_names, (), (), ("Find compatible libraries in a matching userspace.",), False,
+            paths + ("A container may provide matching userspace libraries but cannot change CPU architecture.",),
+        )
     if info.missing:
         return StrategyReport(
             "container", "conditional",
