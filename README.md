@@ -4,7 +4,7 @@
 
 DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian or RPM package needs its native userspace, DistroBridge can use an isolated rootless Debian or Fedora container instead of modifying the host distribution.
 
-> **Status: v0.9.0 preview.** Core inspection, Debian and Fedora container workflows, application registration, diagnostics, user-level installation, and opt-in Debian Wayland/PipeWire forwarding are implemented. Real desktop protocol tests and multi-distribution host acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
+> **Status: v0.10.0 preview.** Core inspection, Debian and Fedora container workflows, unified native/Debian/Fedora application registration, diagnostics, user-level installation, and opt-in Debian Wayland/PipeWire forwarding are implemented. Real desktop protocol tests and multi-distribution host acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
 
 ## Capabilities
 
@@ -127,11 +127,13 @@ RPM packages are installed only inside a dedicated rootless Podman Fedora usersp
 ~~~bash
 ./bin/distrobridge fedora create fedora-apps
 ./bin/distrobridge fedora install ./application.rpm --environment fedora-apps
-./bin/distrobridge fedora run --environment fedora-apps --command /usr/bin/example-app
+./bin/distrobridge apps register --id example --name "Example App" --backend container --environment fedora-apps --family fedora --executable /usr/bin/example-app --yes
+./bin/distrobridge apps launch example
+./bin/distrobridge apps desktop-install example --yes
 ./bin/distrobridge fedora remove fedora-apps
 ~~~
 
-Each mutating command asks for approval. `--yes` explicitly approves the operation. RPM installation runs DNF inside Fedora; failed installation may leave partial DNF changes in that environment. Fedora environments currently do not support Wayland/PipeWire forwarding or Docker, and Fedora applications cannot yet be registered in the unified application registry.
+Each mutating command asks for approval. `--yes` explicitly approves the operation. RPM installation runs DNF inside Fedora; failed installation may leave partial DNF changes in that environment. Fedora environments currently do not support Wayland/PipeWire forwarding or Docker. Fedora applications can use the same registry, desktop entries and diagnostics as native and Debian applications.
 
 ## Application management
 
