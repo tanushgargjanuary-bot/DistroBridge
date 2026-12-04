@@ -135,6 +135,16 @@ def parse_x86_isa_requirement(output: str) -> str | None:
     match = re.search(r"x86 ISA needed:\s*(x86-64-v[2-4])\b", output, re.IGNORECASE)
     return match.group(1).lower() if match else None
 
+def _expand_needed_path(value: str, origin: Path) -> str | None:
+    """Expand supported dynamic tokens in a slash-containing DT_NEEDED pathname."""
+    if "/" not in value:
+        return None
+    expanded = value.replace("${ORIGIN}", str(origin)).replace("$ORIGIN", str(origin))
+    if "$" in expanded or not Path(expanded).is_absolute():
+        return None
+    return expanded
+
+
 def inspect_elf(path: str | Path) -> ElfInfo:
     target = Path(path).expanduser()
     with target.open("rb") as stream:
@@ -257,13 +267,14 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                 unresolved: list[str] = []
                 for name in needed:
                     if "/" in name:
-                        if not Path(name).is_absolute():
+                        expanded_path = _expand_needed_path(name, target.parent)
+                        if expanded_path is None:
                             warnings.append(
-                                "Relative DT_NEEDED path depends on runtime working directory: "
-                                + name
+                                "Relative DT_NEEDED path depends on runtime working directory "
+                                "or an unresolved dynamic token: " + name
                             )
                             continue
-                        candidates = [name]
+                        candidates = [expanded_path]
                     else:
                         candidates = (
                             [str(directory / name) for directory in root_search_dirs]
@@ -385,13 +396,17 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                     # only to this object's direct dependencies.
                     for dependency in nested_needed:
                         if "/" in dependency:
-                            if not Path(dependency).is_absolute():
+                            expanded_path = _expand_needed_path(
+                                dependency, Path(parent_path).parent
+                            )
+                            if expanded_path is None:
                                 transitive_unknown.append(
-                                    "Relative DT_NEEDED path depends on runtime working directory: "
+                                    "Relative DT_NEEDED path depends on runtime working directory "
+                                    "or an unresolved dynamic token: "
                                     f"{dependency} required by {parent_path}"
                                 )
                                 continue
-                            candidates = [dependency]
+                            candidates = [expanded_path]
                         else:
                             candidates = (
                                 [str(directory / dependency) for directory in effective_rpath_dirs]
