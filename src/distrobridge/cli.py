@@ -227,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
                     "findings": [finding_dict(item) for item in diagnose_registry()],
                 }, indent=2))
             else:
-                for name in ("java", "readelf", "pacman", "apt-get", "podman", "docker", "distrobox"):
+                for name in ("java", "readelf", "pacman", "apt-get", "dnf", "rpm", "podman", "docker", "distrobox"):
                     print(f"{name:12} {shutil.which(name) or 'not found'}")
                 engine = detect_container_engine()
                 detail = f"{engine.kind} {engine.version}" if engine else "not available"
