@@ -17,6 +17,7 @@
 - [ ] ./scripts/acceptance.sh passes on each release-candidate host.
 - [ ] ./scripts/acceptance.sh --real-container passes on a real Linux host with rootless Podman or Docker.
 - [ ] At least one Arch-based host and one Debian/Ubuntu host are tested manually; record exact distro, version, kernel, engine and results in docs/COMPATIBILITY.md.
+- [ ] Wayland GUI and PipeWire audio smoke tests pass on at least one real host with rootless Podman.
 - [ ] No unresolved critical/high-severity security issues.
 - [ ] Release notes describe breaking changes and migration steps.
 
@@ -26,4 +27,4 @@ Push a version tag such as `v0.8.0` after merging the matching version bump. The
 
 ## Current release gate
 
-DistroBridge is not yet a v1.0 release. Container GUI/audio forwarding, real-host integration on multiple distributions, and deeper compatibility validation remain incomplete. Rootless containers share the host kernel and are not a complete sandbox.
+DistroBridge is not yet a v1.0 release. Wayland/PipeWire forwarding is implemented as an opt-in Podman feature but still needs real-host GUI/audio smoke tests. Arch/Omarchy and Debian/Ubuntu host acceptance and deeper compatibility validation remain outstanding. X11, PulseAudio, DBus, portals and GPU acceleration are unsupported. Rootless containers share the host kernel and are not a complete sandbox.
