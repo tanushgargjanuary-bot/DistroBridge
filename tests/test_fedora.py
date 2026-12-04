@@ -169,3 +169,56 @@ def test_fedora_assertion_requires_ownership_label(monkeypatch):
     monkeypatch.setattr("distrobridge.fedora._inspect", lambda *args: "debian")
     with pytest.raises(RuntimeError, match="DistroBridge Fedora"):
         _assert_fedora(ENGINE, "container")
+
+
+def test_validate_fedora_executable_checks_path_and_working_directory(monkeypatch):
+    from distrobridge.fedora import validate_fedora_executable
+
+    calls = []
+
+    def fake_container(engine, *args, timeout=60):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr("distrobridge.fedora._assert_fedora", lambda *args: None)
+    monkeypatch.setattr("distrobridge.fedora._container", fake_container)
+    validate_fedora_executable(
+        ENGINE, "container", "/usr/bin/demo", "/opt/demo",
+    )
+    assert calls == [
+        ("exec", "container", "test", "-x", "/usr/bin/demo"),
+        ("exec", "container", "test", "-d", "/opt/demo"),
+    ]
+
+
+def test_validate_fedora_executable_rejects_missing_working_directory(monkeypatch):
+    from distrobridge.fedora import validate_fedora_executable
+
+    def fake_container(engine, *args, timeout=60):
+        return subprocess.CompletedProcess(args, 1, "", "")
+
+    monkeypatch.setattr("distrobridge.fedora._assert_fedora", lambda *args: None)
+    monkeypatch.setattr("distrobridge.fedora._container", fake_container)
+    with pytest.raises(FileNotFoundError, match="working directory"):
+        validate_fedora_executable(
+            ENGINE, "container", "/usr/bin/demo", "/opt/missing",
+        )
+
+
+def test_fedora_run_forwards_terminal_and_working_directory(monkeypatch):
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr("distrobridge.fedora._assert_fedora", lambda *args: None)
+    monkeypatch.setattr("distrobridge.fedora.subprocess.run", fake_run)
+    assert run_fedora_application(
+        ENGINE, "container", "/usr/bin/demo", working_directory="/opt/demo",
+        interactive=True,
+    ) == 0
+    command = calls[0]
+    assert "--interactive" in command
+    assert "--tty" in command
+    assert command[command.index("--workdir") + 1] == "/opt/demo"
