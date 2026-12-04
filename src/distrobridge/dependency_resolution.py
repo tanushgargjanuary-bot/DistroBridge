@@ -268,15 +268,18 @@ def analyze_debian_dependencies(
         if any(item.status == "unknown" for item in options):
             selected = next(item for item in options if item.status == "unknown")
         elif any(item.status == "missing" for item in options):
-            selected = DependencyEvidence(
-                " | ".join(item.package for item in options),
-                tuple(candidate for item in options for candidate in item.alternatives),
-                "missing",
-                missing_candidates=tuple(
-                    candidate for item in options for candidate in item.missing_candidates
-                ),
-                reason="No mapped alternative is installed",
-            )
+            if len(options) == 1:
+                selected = options[0]
+            else:
+                selected = DependencyEvidence(
+                    " | ".join(item.package for item in options),
+                    tuple(candidate for item in options for candidate in item.alternatives),
+                    "missing",
+                    missing_candidates=tuple(
+                        candidate for item in options for candidate in item.missing_candidates
+                    ),
+                    reason="No mapped alternative is installed",
+                )
         else:
             selected = options[0]
         evidence.append(selected)
