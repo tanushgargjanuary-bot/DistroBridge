@@ -36,6 +36,10 @@ def _finding(code: str, severity: str, subject: str, message: str,
 def diagnose_application(app: Application) -> list[Finding]:
     findings: list[Finding] = []
     subject = app.app_id
+    can_repair_desktop = (
+        app.backend == "native" and bool(app.artifact_path)
+        and Path(app.artifact_path).is_file()
+    )
     if not app.installed:
         findings.append(_finding(
             "APP_MARKED_UNAVAILABLE", "warning", subject,
