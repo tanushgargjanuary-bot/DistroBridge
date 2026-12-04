@@ -255,6 +255,16 @@ def create_environment(
         _assert_debian(engine, container_name)
         if session is not None:
             metadata = _session_metadata(engine, container_name)
+            expected = {
+                "wayland": str(requested_wayland).lower(),
+                "pipewire": str(requested_pipewire).lower(),
+                "uid": str(session.uid),
+                "gid": str(session.gid),
+                "runtime_dir": str(session.runtime_dir),
+                "wayland_display": session.wayland_display or "",
+            }
+            if any(metadata.get(key) != value for key, value in expected.items()):
+                raise RuntimeError("Container session forwarding metadata was not stored correctly")
             _validate_forwarded_session(engine, container_name, metadata)
     except (RuntimeError, ValueError, PermissionError, OSError, subprocess.SubprocessError):
         _container(engine, "rm", "--force", container_name, timeout=60)
