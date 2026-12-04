@@ -191,7 +191,22 @@ def test_create_environment_can_opt_in_to_individual_wayland_and_pipewire_socket
     def fake_run(command, timeout=30):
         calls.append(command)
         if "inspect" in command:
+            template = command[3]
+            labels = {
+                "wayland": "true",
+                "pipewire": "true",
+                "uid": str(os.getuid()),
+                "gid": str(os.getgid()),
+                "runtime_dir": str(runtime),
+                "wayland_display": "wayland-0",
+            }
+            for key, value in labels.items():
+                if f"io.distrobridge.session.{key}" in template:
+                    return subprocess.CompletedProcess(command, 0, value, "")
             return subprocess.CompletedProcess(command, 1, "", "not found")
+        if "stat" in command:
+            socket_path = runtime / Path(command[-1]).name
+            return subprocess.CompletedProcess(command, 0, str(socket_path.stat().st_ino), "")
         if "exec" in command:
             return subprocess.CompletedProcess(command, 0, "ID=debian\n", "")
         return subprocess.CompletedProcess(command, 0, "container-id", "")
