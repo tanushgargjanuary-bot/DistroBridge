@@ -100,7 +100,10 @@ def register_container(
     family = _inspect(
         engine, container_name, '{{index .Config.Labels "io.distrobridge.family"}}',
     )
-    family = family if family in {"debian", "fedora"} else "debian"
+    if family in (None, "", "<no value>"):
+        family = "debian"
+    elif family not in {"debian", "fedora"}:
+        raise ValueError(f"Unsupported container environment family label: {family!r}")
     if environment_family is not None and environment_family != family:
         raise ValueError(
             f"Requested environment family {environment_family!r} does not match detected {family!r}"
