@@ -2,6 +2,18 @@
 
 All notable changes to DistroBridge are documented here.
 
+## [Unreleased]
+
+### Added
+- Opt-in Wayland and PipeWire socket forwarding for rootless Fedora 45 environments.
+- Fedora session identity labels, private runtime tmpfs, mapped unprivileged UID/GID, socket inode validation and stale-session detection.
+- Fedora application launches now inherit validated `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY` and `PIPEWIRE_REMOTE` values only when the corresponding sockets are enabled.
+- Real Fedora CI dummy-socket mount/ownership coverage and an opt-in real compositor/audio protocol acceptance mode.
+
+### Security
+- Fedora forwarding mounts only individually validated host sockets; the host runtime directory is never mounted.
+- Session mismatch or stale sockets fail closed and require environment recreation.
+
 ## [0.10.0] - 2026-12-04
 
 ### Added

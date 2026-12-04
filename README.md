@@ -4,7 +4,7 @@
 
 DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian or RPM package needs its native userspace, DistroBridge can use an isolated rootless Debian or Fedora container instead of modifying the host distribution.
 
-> **Status: v0.10.0 preview.** Core inspection, Debian and Fedora container workflows, unified native/Debian/Fedora application registration, diagnostics, user-level installation, and opt-in Debian Wayland/PipeWire forwarding are implemented. Real desktop protocol tests and multi-distribution host acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
+> **Status: v0.10.0 preview.** Core inspection, Debian and Fedora container workflows, unified native/Debian/Fedora application registration, diagnostics, user-level installation, and opt-in Debian and Fedora Wayland/PipeWire forwarding are implemented. Real desktop protocol tests and multi-distribution host acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
 
 ## Capabilities
 
@@ -127,13 +127,17 @@ RPM packages are installed only inside a dedicated rootless Podman Fedora usersp
 ~~~bash
 ./bin/distrobridge fedora create fedora-apps
 ./bin/distrobridge fedora install ./application.rpm --environment fedora-apps
+
+# Optional: expose only the requested host desktop/audio sockets
+./bin/distrobridge fedora create fedora-desktop --wayland --pipewire
+./bin/distrobridge fedora install ./application.rpm --environment fedora-desktop --wayland --pipewire
 ./bin/distrobridge apps register --id example --name "Example App" --backend container --environment fedora-apps --family fedora --executable /usr/bin/example-app --yes
 ./bin/distrobridge apps launch example
 ./bin/distrobridge apps desktop-install example --yes
 ./bin/distrobridge fedora remove fedora-apps
 ~~~
 
-Each mutating command asks for approval. `--yes` explicitly approves the operation. RPM installation runs DNF inside Fedora; failed installation may leave partial DNF changes in that environment. Fedora environments currently do not support Wayland/PipeWire forwarding or Docker. Fedora applications can use the same registry, desktop entries and diagnostics as native and Debian applications.
+Each mutating command asks for approval. `--yes` explicitly approves the operation. RPM installation runs DNF inside Fedora; failed installation may leave partial DNF changes in that environment. Fedora environments support explicitly requested Wayland and PipeWire forwarding through rootless Podman; Docker remains unsupported. Forwarding validates the active host session and mounts only the selected sockets. Fedora applications can use the same registry, desktop entries and diagnostics as native and Debian applications.
 
 ## Application management
 
@@ -221,7 +225,7 @@ Containers are not a complete security boundary for hostile software. Do not run
 - The control archive parser currently supports gzip, xz and bzip2 compression; zstd-compressed control archives are not yet supported.
 - Debian stable-slim and Fedora 45 are the supported managed userspaces. Other distributions and cross-architecture emulation are not supported.
 - RPM inspection is bounded and read-only; Fedora installation is rootless-Podman-only. The RPM payload is copied into Fedora and installed by DNF; RPM maintainer scripts run inside that container, not on the host.
-- GUI support is limited to opt-in Wayland socket forwarding; PipeWire audio is separately opt-in. Fedora GUI/audio forwarding is not implemented. X11, PulseAudio socket forwarding, DBus, portals, clipboard and GPU acceleration are unsupported. A working socket does not guarantee that an application's toolkit dependencies are installed.
+- GUI/audio support is limited to opt-in Wayland and PipeWire socket forwarding for Debian and Fedora rootless Podman environments. X11, PulseAudio socket forwarding, DBus, portals, clipboard and GPU acceleration are unsupported. A working socket does not guarantee that an application's toolkit dependencies are installed.
 - Icons are supplied by the user in this phase; automatic icon extraction from Debian package payloads is not implemented.
 - The application registry and desktop integration are user-scoped. Removing an app registration does not uninstall its package or delete its application artifact.
 - Applications that need kernel modules, host drivers, privileged services, or special hardware access may not work in a container.
@@ -245,6 +249,7 @@ This reports host details, runs the test suite, and verifies user install/reinst
 ~~~bash
 ./scripts/acceptance.sh --real-container
 ./scripts/acceptance.sh --real-fedora
+./scripts/acceptance.sh --real-fedora-desktop
 ~~~
 
 The Fedora acceptance test creates a temporary Fedora 45 container, builds a small local RPM, inspects it on the host, installs it through DNF, launches its executable as UID 65534, and removes the container. It requires rootless Podman and `slirp4netns`.
@@ -255,7 +260,7 @@ For an actual connection test against the active Wayland compositor and PipeWire
 ./scripts/acceptance.sh --real-desktop
 ~~~
 
-This test requires rootless Podman, network access, Wayland and PipeWire. It is not run in standard CI. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the distinction between CI socket-mount coverage and real desktop protocol tests.
+This Debian desktop test requires rootless Podman, network access, Wayland and PipeWire. For Fedora protocol testing, run `./scripts/acceptance.sh --real-fedora-desktop`; it creates a Fedora 45 environment, installs `wayland-utils` and `pipewire-utils`, then tests both host services. These real desktop tests are not run in standard CI. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the distinction between CI socket-mount coverage and real desktop protocol tests.
 
 ## Development
 

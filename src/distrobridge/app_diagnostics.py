@@ -9,6 +9,9 @@ from pathlib import Path
 from distrobridge.containers import (
     _container,
     _inspect,
+    _session_enabled,
+    _session_metadata,
+    _validate_forwarded_session,
     detect_container_engine,
     environment_container_name,
 )
@@ -52,7 +55,7 @@ def diagnose_application(app: Application) -> list[Finding]:
             "Registry marks this application as unavailable.",
             ("installed=false",), action="Verify the application payload, then update its registry state.",
         ))
-    if app.working_directory and not Path(app.working_directory).is_dir():
+    if app.backend == "native" and app.working_directory and not Path(app.working_directory).is_dir():
         findings.append(_finding(
             "WORKING_DIRECTORY_MISSING", "error", subject,
             "The configured working directory does not exist.",
@@ -238,6 +241,35 @@ def diagnose_application(app: Application) -> list[Finding]:
                     f"The registered executable is not present or executable in the {expected_id.title()} container.",
                     (app.executable or "",), action="Install the application package in this environment or correct the executable path.",
                 ))
+
+            if app.working_directory:
+                directory = _container(
+                    engine, "exec", container_name, "test", "-d",
+                    app.working_directory, timeout=12,
+                )
+                if directory.returncode != 0:
+                    findings.append(_finding(
+                        "WORKING_DIRECTORY_MISSING", "error", subject,
+                        f"The configured working directory does not exist inside the {expected_id.title()} container.",
+                        (app.working_directory,),
+                        action="Restore the directory inside the container or register a valid working directory.",
+                    ))
+
+            if family == "fedora":
+                metadata = _session_metadata(engine, container_name)
+                if (
+                    _session_enabled(metadata, "wayland")
+                    or _session_enabled(metadata, "pipewire")
+                ):
+                    try:
+                        _validate_forwarded_session(engine, container_name, metadata)
+                    except (OSError, PermissionError, RuntimeError, ValueError) as exc:
+                        findings.append(_finding(
+                            "FEDORA_SESSION_STALE", "error", subject,
+                            "The Fedora environment's forwarded desktop/audio session is stale or no longer matches the active host session.",
+                            (type(exc).__name__, str(exc)[:240]),
+                            action="Remove and recreate the Fedora environment from the current desktop session.",
+                        ))
         except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
             findings.append(_finding(
                 "CONTAINER_DIAGNOSTIC_FAILED", "warning", subject,
