@@ -135,6 +135,7 @@ def save_registry(applications: dict[str, Application], path: Path | None = None
     _safe_registry_directory(target.parent)
     if target.is_symlink():
         raise ValueError("Refusing to replace a symlinked application registry")
+    load_registry(target)
     normalized: dict[str, dict[str, object]] = {}
     for key, value in applications.items():
         app = _validate_record(asdict(value))
