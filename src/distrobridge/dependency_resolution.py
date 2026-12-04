@@ -133,13 +133,13 @@ def collect_host_inventory(
             warnings.append(f"pacman inventory unavailable: {exc}")
     elif distro in {"debian", "ubuntu", "linuxmint", "pop"} and which("dpkg-query"):
         manager = "dpkg-query"
-        command = [which("dpkg-query") or "dpkg-query", "-W", "-f=${binary:Package}\t${Version}\n"]
+        command = [which("dpkg-query") or "dpkg-query", "-W", "-f=${binary:Package}\t${Version}\t${db:Status-Abbrev}\n"]
         try:
             result = _run_readonly(command, runner)
             if result.returncode == 0:
                 for line in result.stdout.splitlines():
-                    fields = line.split("\t", 1)
-                    if len(fields) == 2 and fields[1] not in {"", "<none>"}:
+                    fields = line.split("\t", 2)
+                    if len(fields) == 3 and fields[1] not in {"", "<none>"} and fields[2].startswith("ii "):
                         packages[fields[0]] = fields[1]
                 complete = True
             else:
