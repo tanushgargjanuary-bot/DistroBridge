@@ -118,6 +118,7 @@ def launch_application(app_id: str, arguments: Sequence[str] = ()) -> int:
             app.executable,
             combined_arguments,
             working_directory=app.working_directory,
+            interactive=app.terminal,
         )
     raise ValueError(f"Unsupported registered backend: {app.backend}")
 
