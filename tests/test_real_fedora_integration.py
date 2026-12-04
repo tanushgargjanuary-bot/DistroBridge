@@ -107,7 +107,7 @@ def test_real_rootless_fedora_build_inspect_install_and_execute_rpm(monkeypatch)
             installed_app = install_app_desktop(app.app_id)
             desktop_path = Path(installed_app.desktop_entry or "")
             assert desktop_path.is_file()
-            launcher = desktop_path.parent.parent / "launchers" / app.app_id
+            launcher = desktop_path.parent.parent / "distrobridge" / "launchers" / app.app_id
             assert launcher.is_file()
             launched = subprocess.run(
                 [str(launcher)], capture_output=True, text=True, timeout=60, check=False,
