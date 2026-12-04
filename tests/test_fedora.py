@@ -189,7 +189,7 @@ def test_fedora_creation_adds_only_requested_session_sockets(tmp_path, monkeypat
     runtime.mkdir()
     session = HostSession(
         1000, 1000, runtime, "wayland-0",
-        runtime / "wayland-0", runtime / "pipewire-0",
+        runtime / "wayland-0", None,
     )
     monkeypatch.setattr("distrobridge.fedora.discover_host_session", lambda **kwargs: session)
     monkeypatch.setattr("distrobridge.fedora._inspect", lambda *args: None)
