@@ -2,9 +2,8 @@
 from __future__ import annotations
 
 import struct
-from pathlib import PurePosixPath
 from dataclasses import asdict, dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
 RPM_MAGIC = b"\xed\xab\xee\xdb"
