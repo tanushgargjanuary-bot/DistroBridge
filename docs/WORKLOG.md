@@ -20,5 +20,13 @@
 - **Goal:** Resolve supported dynamic string tokens in slash-containing `DT_NEEDED` values without guessing runtime context.
 - **Changes:** Expand `$ORIGIN` and `${ORIGIN}` relative to the declaring executable or shared object. Keep unsupported tokens such as `$LIB` and `$PLATFORM` unknown.
 - **Tests added:** Direct `$ORIGIN`, transitive `${ORIGIN}`, and unsupported-token cases.
-- **Validation:** Pending CI on the phase branch.
-- **Next:** Run Ruff, Python 3.10–3.13 tests and rootless container CI; merge only after validation.
+- **Validation:** Ruff, pytest on Python 3.10–3.13 and rootless Podman CI passed.
+- **Result:** Merged as PR #26. Arch/Omarchy host acceptance remains outstanding.
+
+## 2026-12-04 — Phase 27: absolute ORIGIN search-path normalization
+
+- **Goal:** Ensure `$ORIGIN` and `${ORIGIN}` in root and transitive RPATH/RUNPATH entries resolve against the declaring ELF object's absolute directory.
+- **Changes:** Centralized supported ORIGIN token expansion, normalized declaring-object directories with `Path.resolve()`, and kept unresolved tokens or path-resolution errors unknown.
+- **Tests added:** Root RUNPATH and transitive RPATH resolution when the executable is inspected through a relative path.
+- **Validation:** Pending CI on the phase branch. No Arch/Omarchy host acceptance is claimed.
+- **Next:** Review the complete diff, run Ruff, Python 3.10–3.13 tests and rootless Podman CI, then merge only if all required checks pass.
