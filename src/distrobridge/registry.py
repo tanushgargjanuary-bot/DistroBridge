@@ -94,7 +94,7 @@ def _validate_record(raw: Any) -> Application:
         if not Path(raw["artifact_path"]).is_absolute():
             raise ValueError("Native artifact_path must be absolute")
     else:
-        environment_family = environment_family or "debian"
+        environment_family = "debian" if environment_family is None else environment_family
         if environment_family not in {"debian", "fedora"}:
             raise ValueError("Container environment family must be debian or fedora")
         if not raw.get("environment") or not raw.get("executable"):
