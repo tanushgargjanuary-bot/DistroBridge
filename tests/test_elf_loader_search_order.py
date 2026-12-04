@@ -249,9 +249,9 @@ def test_origin_runpath_is_absolute_for_relative_executable_path(tmp_path, monke
     _write_elf(app)
     _write_elf(library)
     output = (
-        " Type: DYN (Position-Independent executable file)\\n"
-        " 0x0000000000000001 (NEEDED) Shared library: [libdemo.so]\\n"
-        " 0x000000000000001d (RUNPATH) Library runpath: [$ORIGIN/lib]\\n"
+        " Type: DYN (Position-Independent executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [libdemo.so]\n"
+        " 0x000000000000001d (RUNPATH) Library runpath: [$ORIGIN/lib]\n"
     )
     info = _inspect_with_readelf(monkeypatch, app, {"root": output})
     assert info.resolved == (("libdemo.so", str(library.resolve())),)
@@ -266,13 +266,13 @@ def test_transitive_origin_rpath_is_absolute_for_relative_executable_path(tmp_pa
     for path in (app, root_lib, nested_lib):
         _write_elf(path)
     root_output = (
-        " Type: DYN (Position-independent executable file)\\n"
-        " 0x0000000000000001 (NEEDED) Shared library: [libroot.so]\\n"
-        " 0x000000000000000f (RPATH) Library rpath: [$ORIGIN/../bundle]\\n"
+        " Type: DYN (Position-independent executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [libroot.so]\n"
+        " 0x000000000000000f (RPATH) Library rpath: [$ORIGIN/../bundle]\n"
     )
     nested_output = (
-        " 0x0000000000000001 (NEEDED) Shared library: [libnested.so]\\n"
-        " 0x000000000000000f (RPATH) Library rpath: [$ORIGIN/nested]\\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [libnested.so]\n"
+        " 0x000000000000000f (RPATH) Library rpath: [$ORIGIN/nested]\n"
     )
     info = _inspect_with_readelf(
         monkeypatch,
