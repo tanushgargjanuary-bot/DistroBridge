@@ -24,6 +24,7 @@ class Application:
     arguments: tuple[str, ...] = ()
     working_directory: str | None = None
     icon_path: str | None = None
+    icon_source: str | None = None
     desktop_entry: str | None = None
     installed: bool = True
     terminal: bool = False
@@ -57,7 +58,7 @@ def _validate_record(raw: Any) -> Application:
     if backend not in {"native", "container"}:
         raise ValueError("Application backend must be native or container")
 
-    string_fields = ("artifact_path", "environment", "executable", "working_directory", "icon_path", "desktop_entry")
+    string_fields = ("artifact_path", "environment", "executable", "working_directory", "icon_path", "icon_source", "desktop_entry")
     for field in string_fields:
         if raw.get(field) is not None and not isinstance(raw[field], str):
             raise ValueError(f"Application {field} must be a string or null")
@@ -86,6 +87,7 @@ def _validate_record(raw: Any) -> Application:
         arguments=tuple(arguments),
         working_directory=raw.get("working_directory"),
         icon_path=raw.get("icon_path"),
+        icon_source=raw.get("icon_source"),
         desktop_entry=raw.get("desktop_entry"),
         installed=installed,
         terminal=terminal,
