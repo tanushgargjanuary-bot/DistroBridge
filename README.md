@@ -28,8 +28,6 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 - Structured application diagnostics and approval-gated desktop-entry repair
 - Rootless engine enforcement, CPU/memory/PID limits and isolated IPC/UTS namespaces
 - CI wheel-build validation and optional real-container smoke testing
-- Structured application diagnostics with stable codes, evidence, severity and repairability
-- Non-mutating repair plans and explicitly approved desktop-entry regeneration
 
 ## Requirements
 
