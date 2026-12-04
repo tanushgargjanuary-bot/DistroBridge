@@ -4,8 +4,6 @@ This document separates implemented code paths from environments that have actua
 
 ## Current evidence
 
-Debian version relations are evaluated with dpkg-compatible ordering only when the host inventory comes from `dpkg-query`. This verifies the declared version predicate, not binary ABI compatibility. Arch/pacman versions are never compared directly with Debian package versions.
-
 | Area | Automated evidence | Real-host evidence | Status |
 |---|---|---|---|
 | Python CLI | CI on Python 3.10–3.13, ubuntu-latest | Not equivalent to every distro | CI-covered |
@@ -48,6 +46,8 @@ Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman
 | Debian/Ubuntu | Not tested (CI runner is not a manual host acceptance) | — | — | Pending | — |
 
 ## Support boundaries
+
+Debian version relations are evaluated with dpkg-compatible ordering only when the host inventory comes from `dpkg-query`. This verifies the declared version predicate, not binary ABI compatibility. Arch/pacman versions are never compared directly with Debian package versions.
 
 - Debian stable-slim and Fedora 45 are the managed container userspaces.
 - Rootless Podman plus `slirp4netns` is required for Fedora; rootless Docker is supported only for Debian.
