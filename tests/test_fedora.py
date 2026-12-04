@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from distrobridge.containers import ContainerEngine, environment_container_name
-from distrobridge.session import HostSession
 from distrobridge.fedora import (
     DEFAULT_FEDORA_IMAGE,
     create_fedora_environment,
@@ -14,6 +13,7 @@ from distrobridge.fedora import (
     rpm_package_executables,
     run_fedora_application,
 )
+from distrobridge.session import HostSession
 
 ENGINE = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
 
