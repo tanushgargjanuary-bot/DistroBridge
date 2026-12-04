@@ -10,8 +10,6 @@ from dataclasses import asdict
 from pathlib import Path
 
 from distrobridge import __version__
-from distrobridge.backends import select_backend
-from distrobridge.registry import get_application
 from distrobridge.apps import (
     install_app_desktop,
     launch_application,
@@ -21,6 +19,7 @@ from distrobridge.apps import (
     remove_app_desktop,
     remove_application,
 )
+from distrobridge.backends import select_backend
 from distrobridge.compatibility import analyze_debian_package, report_dict
 from distrobridge.containers import (
     create_environment,
@@ -43,6 +42,7 @@ from distrobridge.dependency_resolution import (
 from distrobridge.detection import detect_file
 from distrobridge.engine import execute_plan, plan_execution
 from distrobridge.inspection import as_dict, inspect_elf, inspect_jar
+from distrobridge.registry import get_application
 from distrobridge.runtimes import discover_java, runtime_dict
 from distrobridge.system import host_info, read_os_release
 
