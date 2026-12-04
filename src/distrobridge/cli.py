@@ -10,6 +10,19 @@ from dataclasses import asdict
 from pathlib import Path
 
 from distrobridge import __version__
+from distrobridge.backends import select_backend
+from distrobridge.compatibility import analyze_debian_package, report_dict
+from distrobridge.containers import (
+    create_environment,
+    detect_container_engine,
+    environment_container_name,
+    install_deb,
+    list_environments,
+    package_executables,
+    remove_environment,
+    run_application,
+)
+from distrobridge.debian import inspect_deb, package_dict
 from distrobridge.detection import detect_file
 from distrobridge.engine import execute_plan, plan_execution
 from distrobridge.inspection import as_dict, inspect_elf, inspect_jar
@@ -18,22 +31,89 @@ from distrobridge.system import host_info
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="distrobridge", description="Inspect and run Linux applications across distributions.")
+    parser = argparse.ArgumentParser(
+        prog="distrobridge",
+        description="Inspect and run Linux applications across distributions.",
+    )
     parser.add_argument("--version", action="version", version=f"DistroBridge {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+
     sub.add_parser("info", help="Show host information")
     sub.add_parser("doctor", help="Check optional host tools and runtimes")
+
     detect = sub.add_parser("detect", help="Identify an application without executing it")
     detect.add_argument("path", type=Path)
+
     inspect = sub.add_parser("inspect", help="Inspect application metadata without executing it")
     inspect.add_argument("path", type=Path)
+
+    compatibility = sub.add_parser("compatibility", help="Analyze a Debian package for this host")
+    compatibility.add_argument("path", type=Path)
+
     java = sub.add_parser("runtimes", help="List installed Java runtimes")
     java.add_argument("--json", action="store_true")
-    run = sub.add_parser("run", help="Plan and execute a supported native application")
-    run.add_argument("--plan-only", action="store_true", help="Print plan without executing")
-    run.add_argument("path", type=Path)
-    run.add_argument("args", nargs=argparse.REMAINDER, help="Arguments passed to the application")
+
+    run = sub.add_parser("run", help="Run a native app or an installed app in a Debian environment")
+    run.add_argument("path", type=Path, nargs="?")
+    run.add_argument("--environment", help="Run inside a named DistroBridge environment")
+    run.add_argument("--command", dest="executable", help="Executable path inside the Debian environment")
+    run.add_argument("app_args", nargs=argparse.REMAINDER, help="Arguments passed to the application")
+
+    install = sub.add_parser("install", help="Install a Debian package inside an isolated environment")
+    install.add_argument("path", type=Path)
+    install.add_argument("--environment", default="debian-stable")
+    install.add_argument("--image", default="docker.io/library/debian:stable-slim")
+    install.add_argument("--yes", action="store_true", help="Approve container creation and package installation")
+
+    sub.add_parser("environments", help="List DistroBridge-managed containers")
+
+    env = sub.add_parser("environment", help="Manage isolated Debian environments")
+    env_sub = env.add_subparsers(dest="environment_action", required=True)
+
+    create = env_sub.add_parser("create", help="Create or start a Debian environment")
+    create.add_argument("name")
+    create.add_argument("--image", default="docker.io/library/debian:stable-slim")
+    create.add_argument("--yes", action="store_true")
+
+    remove = env_sub.add_parser("remove", help="Remove an environment and its installed packages")
+    remove.add_argument("name")
+    remove.add_argument("--yes", action="store_true")
+
     return parser
+
+
+def _approve(message: str, yes: bool) -> bool:
+    if yes:
+        return True
+    if not sys.stdin.isatty():
+        print(
+            "Approval required. Re-run with --yes to explicitly approve this operation.",
+            file=sys.stderr,
+        )
+        return False
+    return input(f"{message} [y/N] ").strip().lower() in {"y", "yes"}
+
+
+def _container_engine():
+    engine = detect_container_engine()
+    if engine is None:
+        raise RuntimeError(
+            "No supported rootless container engine found. Configure rootless Podman "
+            "(preferred) or rootless Docker. Rootful daemons are not accepted."
+        )
+    return engine
+
+
+def _run_debian(args: argparse.Namespace) -> int:
+    if not args.environment or not args.executable:
+        raise ValueError("Debian execution requires both --environment and --command")
+    app_args = args.app_args[1:] if args.app_args[:1] == ["--"] else args.app_args
+    return run_application(
+        _container_engine(),
+        environment_container_name(args.environment),
+        args.executable,
+        app_args,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -41,37 +121,150 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "info":
             print(json.dumps(host_info(), indent=2))
+
         elif args.command == "doctor":
-            for name in ("java", "readelf", "pacman", "apt-get", "podman", "distrobox"):
+            for name in ("java", "readelf", "pacman", "apt-get", "podman", "docker", "distrobox"):
                 print(f"{name:12} {shutil.which(name) or 'not found'}")
+            engine = detect_container_engine()
+            detail = f"{engine.kind} {engine.version}" if engine else "not available"
+            print(f"{'rootless engine':16} {detail}")
+
         elif args.command == "detect":
             print(json.dumps(asdict(detect_file(args.path)), indent=2))
+
         elif args.command == "inspect":
             detection = detect_file(args.path)
-            if detection.format == "jar":
+            if detection.format == "deb":
+                data = package_dict(inspect_deb(args.path))
+            elif detection.format == "jar":
                 data = as_dict(inspect_jar(args.path))
             elif detection.format in {"elf", "appimage"}:
                 data = as_dict(inspect_elf(args.path))
             else:
                 data = {"format": detection.format, "details": detection.details}
             print(json.dumps(data, indent=2))
+
+        elif args.command == "compatibility":
+            package = inspect_deb(args.path)
+            result = {
+                "backend": asdict(select_backend(args.path)),
+                "compatibility": report_dict(analyze_debian_package(package)),
+                "package": package_dict(package),
+            }
+            print(json.dumps(result, indent=2))
+
         elif args.command == "runtimes":
             values = [runtime_dict(item) for item in discover_java()]
-            print(json.dumps(values, indent=2) if args.json else "\n".join(
-                f"Java {value['version'] or 'unknown'}: {value['executable']}" for value in values
-            ) or "No Java runtime found")
+            if args.json:
+                print(json.dumps(values, indent=2))
+            else:
+                lines = [
+                    f"Java {value['version'] or 'unknown'}: {value['executable']}"
+                    for value in values
+                ]
+                print("\n".join(lines) if lines else "No Java runtime found")
+
+        elif args.command == "environments":
+            environments = list_environments(_container_engine())
+            print(json.dumps([asdict(item) for item in environments], indent=2))
+
+        elif args.command == "environment":
+            engine = _container_engine()
+            if args.environment_action == "create":
+                message = (
+                    f"Create/start {args.name!r} using image {args.image!r}? "
+                    "This may download an image and create a persistent container."
+                )
+                if not _approve(message, args.yes):
+                    return 1
+                result = create_environment(engine, args.name, args.image, approved=True)
+                print(json.dumps(asdict(result), indent=2))
+
+            elif args.environment_action == "remove":
+                message = (
+                    f"Remove {args.name!r} and permanently delete its container filesystem "
+                    "and installed packages?"
+                )
+                if not _approve(message, args.yes):
+                    return 1
+                remove_environment(engine, args.name, approved=True)
+                print(f"Removed environment: {args.name}")
+
+        elif args.command == "install":
+            package = inspect_deb(args.path)
+            report = analyze_debian_package(package)
+            if not report.architecture_compatible:
+                raise RuntimeError(
+                    "Package architecture is incompatible with this host; refusing installation."
+                )
+
+            engine = _container_engine()
+            message = (
+                f"Create/start {args.environment!r} if needed, pull {args.image!r} if missing, "
+                f"then update APT and install {package.package}={package.version} "
+                "inside that container?"
+            )
+            if not _approve(message, args.yes):
+                return 1
+
+            environment = create_environment(
+                engine, args.environment, args.image, approved=True
+            )
+            install_deb(engine, environment.container_name, args.path, approved=True)
+            candidates = package_executables(
+                engine, environment.container_name, package.package
+            )
+            next_step = (
+                f"distrobridge run --environment {args.environment} --command /path/to/executable"
+                if candidates
+                else "No executable candidates found; inspect package contents manually."
+            )
+            print(
+                json.dumps(
+                    {
+                        "environment": asdict(environment),
+                        "installed_package": package.package,
+                        "version": package.version,
+                        "executable_candidates": candidates,
+                        "next_step": next_step,
+                    },
+                    indent=2,
+                )
+            )
+
         elif args.command == "run":
+            if args.environment:
+                return _run_debian(args)
+            if args.path is None:
+                raise ValueError(
+                    "Provide an application path, or use --environment and --command"
+                )
+            if detect_file(args.path).format == "deb":
+                raise ValueError(
+                    "A .deb is a package, not a directly executable file. "
+                    "Inspect it, then use 'distrobridge install'."
+                )
+
             plan = plan_execution(args.path)
-            print(json.dumps({
-                "path": plan.path, "format": plan.format, "strategy": plan.strategy,
-                "command": plan.command, "warnings": plan.warnings,
-            }, indent=2))
-            if args.plan_only:
-                return 0
-            return execute_plan(plan, args.args)
-    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
+            print(
+                json.dumps(
+                    {
+                        "path": plan.path,
+                        "format": plan.format,
+                        "strategy": plan.strategy,
+                        "command": plan.command,
+                        "warnings": plan.warnings,
+                    },
+                    indent=2,
+                )
+            )
+            app_args = args.app_args[1:] if args.app_args[:1] == ["--"] else args.app_args
+            return execute_plan(plan, app_args)
+
+    except (OSError, ValueError, TypeError, RuntimeError, subprocess.TimeoutExpired) as exc:
         print(f"distrobridge: error: {exc}", file=sys.stderr)
         return 2
+
     return 0
 
 
