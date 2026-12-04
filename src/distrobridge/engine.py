@@ -102,9 +102,12 @@ def plan_execution(path: str | Path, config_path_override: Path | None = None) -
     raise RuntimeError(f"No native execution handler for detected format: {detection.format}")
 
 
-def execute_plan(plan: ExecutionPlan, args: Sequence[str] = (), *, timeout: float | None = None) -> int:
+def execute_plan(
+    plan: ExecutionPlan, args: Sequence[str] = (), *,
+    timeout: float | None = None, cwd: Path | None = None,
+) -> int:
     """Run an approved plan. Never invokes a shell or elevates privileges."""
-    completed = subprocess.run([*plan.command, *args], check=False, timeout=timeout)
+    completed = subprocess.run([*plan.command, *args], check=False, timeout=timeout, cwd=cwd)
     return completed.returncode
 
 
