@@ -45,6 +45,7 @@ class ElfInfo:
     transitive_missing: tuple[str, ...] = ()
     transitive_incompatible: tuple[tuple[str, str], ...] = ()
     transitive_unknown: tuple[str, ...] = ()
+    interpreter_status: str = "not-checked"
 
 
 @dataclass(frozen=True)
@@ -145,6 +146,7 @@ def inspect_elf(path: str | Path) -> ElfInfo:
     elf_type_code = struct.unpack(f"{byte_order}H", header[16:18])[0]
     elf_type = {1: "ET_REL", 2: "ET_EXEC", 3: "ET_DYN"}.get(elf_type_code, f"unknown ({elf_type_code})")
     interpreter = None
+    interpreter_status = "not-required"
     needed: tuple[str, ...] = ()
     missing: tuple[str, ...] = ()
     rpath: tuple[str, ...] = ()
@@ -177,6 +179,22 @@ def inspect_elf(path: str | Path) -> ElfInfo:
             output = result.stdout
             match = re.search(r"Requesting program interpreter:\s*([^\]]+)", output)
             interpreter = match.group(1).strip() if match else None
+            if interpreter:
+                interpreter_path = Path(interpreter)
+                if not interpreter_path.exists() or not interpreter_path.is_file():
+                    interpreter_status = "missing"
+                else:
+                    try:
+                        with interpreter_path.open("rb") as interpreter_file:
+                            interpreter_header = interpreter_file.read(20)
+                        if len(interpreter_header) < 20 or interpreter_header[:4] != b"\x7fELF":
+                            interpreter_status = "incompatible"
+                        elif _library_matches_elf(interpreter, elf_class, data, machine):
+                            interpreter_status = "compatible"
+                        else:
+                            interpreter_status = "incompatible"
+                    except OSError:
+                        interpreter_status = "unknown"
             type_match = re.search(r"^\s*Type:\s*(.+)$", output, re.MULTILINE)
             if type_match:
                 elf_type = f"{elf_type} ({type_match.group(1).strip()})"
@@ -415,6 +433,7 @@ def inspect_elf(path: str | Path) -> ElfInfo:
         tuple(version_missing), tuple(version_unknown), version_checked, isa_level, isa_checked,
         tuple(transitive_resolved), tuple(dict.fromkeys(transitive_missing)),
         tuple(transitive_incompatible), tuple(dict.fromkeys(transitive_unknown)),
+        interpreter_status,
     )
 
 

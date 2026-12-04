@@ -241,3 +241,66 @@ def test_incomplete_transitive_graph_never_claims_native():
         inspector=lambda _: _elf(transitive_unknown=("dependency graph node limit reached",)),
     )
     assert report.strategy == "unknown"
+
+
+
+@pytest.mark.parametrize(
+    ("interpreter_arch", "expected"),
+    [(62, "compatible"), (183, "incompatible")],
+)
+def test_inspect_elf_validates_interpreter_architecture(
+    tmp_path, monkeypatch, interpreter_arch, expected
+):
+    import struct
+    import subprocess
+
+    import distrobridge.inspection as module
+
+    app = tmp_path / "app"
+    interpreter = tmp_path / "ld-linux.so"
+    _write_test_elf(app)
+    header = bytearray(64)
+    header[:4] = b"\x7fELF"
+    header[4] = 2
+    header[5] = 1
+    struct.pack_into("<H", header, 16, 3)
+    struct.pack_into("<H", header, 18, interpreter_arch)
+    interpreter.write_bytes(header)
+    monkeypatch.setattr(module.shutil, "which",
+                        lambda name: "/usr/bin/readelf" if name == "readelf" else None)
+
+    def runner(command, **kwargs):
+        if command[1:4] == ["-h", "-l", "-d"]:
+            out = f"  Type: DYN (Position-Independent Executable file)\n  [Requesting program interpreter: {interpreter}]\n"
+        elif command[1] == "-n":
+            out = ""
+        else:
+            raise AssertionError(command)
+        return subprocess.CompletedProcess(command, 0, out, "")
+
+    monkeypatch.setattr(module.subprocess, "run", runner)
+    assert inspect_elf(app).interpreter_status == expected
+
+
+def test_inspect_elf_reports_missing_interpreter(tmp_path, monkeypatch):
+    import subprocess
+
+    import distrobridge.inspection as module
+
+    app = tmp_path / "app"
+    _write_test_elf(app)
+    absent = tmp_path / "missing-ld.so"
+    monkeypatch.setattr(module.shutil, "which",
+                        lambda name: "/usr/bin/readelf" if name == "readelf" else None)
+
+    def runner(command, **kwargs):
+        if command[1:4] == ["-h", "-l", "-d"]:
+            out = f"  Type: DYN (Position-Independent Executable file)\n  [Requesting program interpreter: {absent}]\n"
+        elif command[1] == "-n":
+            out = ""
+        else:
+            raise AssertionError(command)
+        return subprocess.CompletedProcess(command, 0, out, "")
+
+    monkeypatch.setattr(module.subprocess, "run", runner)
+    assert inspect_elf(app).interpreter_status == "missing"

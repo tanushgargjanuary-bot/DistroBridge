@@ -414,7 +414,27 @@ def analyze_elf_strategy(
                 (f"Application requires {info.isa_level}, which the host CPU does not expose.",),
                 (), (info.isa_level,), (), (), (), False,
                 ("Containers share the host CPU and cannot supply missing instruction-set features.",))
-    if info.interpreter and not Path(info.interpreter).exists():
+    if info.interpreter_status in {"missing", "incompatible"}:
+        detail = (
+            "Required ELF interpreter is absent"
+            if info.interpreter_status == "missing"
+            else "Required ELF interpreter has the wrong ELF class, endianness or machine"
+        )
+        return StrategyReport(
+            "container", "conditional",
+            (f"{detail}: {info.interpreter}.",),
+            (), (info.interpreter or "ELF interpreter",), (), (), 
+            ("Test the executable with a matching userspace interpreter.",), False,
+            ("A matching userspace interpreter can be supplied by a compatible container; CPU architecture and kernel interfaces must still match.",),
+        )
+    if info.interpreter_status == "unknown":
+        return StrategyReport(
+            "unknown", "low",
+            ("The required ELF interpreter exists but its ELF compatibility could not be inspected.",),
+            (), (), (), ("ELF interpreter compatibility",), (), False,
+            ("Unreadable interpreter metadata is not treated as compatible.",),
+        )
+    if info.interpreter and info.interpreter_status == "not-checked" and not Path(info.interpreter).exists():
         return StrategyReport(
             "container", "conditional",
             (f"Required ELF interpreter is absent: {info.interpreter}.",),

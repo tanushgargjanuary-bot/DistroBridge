@@ -68,3 +68,8 @@ ELF GNU property notes declaring x86-64-v2, v3 or v4 requirements are compared w
 ## Transitive ELF dependency closure
 
 ELF inspection walks declared `DT_NEEDED` dependencies of resolved shared libraries using bounded `readelf -d` calls. It deduplicates cycles and limits traversal to 256 library nodes and eight dependency levels. Missing transitive libraries recommend an isolated userspace; incomplete evidence remains unknown. This is a conservative approximation, not a complete reimplementation of the dynamic loader: `LD_LIBRARY_PATH`, secure-execution rules, audit modules, dlopen and every RPATH/RUNPATH inheritance case are not modeled.
+
+
+## ELF program interpreter
+
+For dynamically linked ELF executables, the requested `PT_INTERP` path is checked for existence and its ELF class, endianness and machine are compared with the application. A missing or incompatible interpreter recommends a matching userspace; unreadable metadata remains unknown. This does not prove the interpreter's runtime behavior or its own complete dependency closure.
