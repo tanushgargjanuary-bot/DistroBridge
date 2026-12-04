@@ -46,3 +46,34 @@ def test_run_application_rejects_untrusted_path():
     engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
     with pytest.raises(ValueError):
         run_application(engine, "distrobridge-test", "/etc/passwd")
+
+
+def test_run_application_verifies_debian_and_preserves_arguments(monkeypatch):
+    calls = []
+
+    def fake_container(engine, *args, timeout=60):
+        calls.append((args, timeout))
+        if args[:3] == ("exec", "distrobridge-test", "cat"):
+            return subprocess.CompletedProcess(args, 0, "ID=debian\\n", "")
+        return subprocess.CompletedProcess(args, 9, "out", "err")
+
+    monkeypatch.setattr("distrobridge.containers._container", fake_container)
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    assert run_application(
+        engine, "distrobridge-test", "/usr/bin/demo", ["two words", "--flag"],
+        working_directory="/home/demo",
+    ) == 9
+    command = calls[-1][0]
+    assert command == (
+        "exec", "--user", "65534:65534", "--workdir", "/home/demo",
+        "distrobridge-test", "env", "HOME=/tmp", "/usr/bin/demo", "two words", "--flag",
+    )
+
+
+def test_run_application_rejects_unsafe_working_directory():
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    with pytest.raises(ValueError):
+        run_application(
+            engine, "distrobridge-test", "/usr/bin/demo",
+            working_directory="/home/../etc",
+        )
