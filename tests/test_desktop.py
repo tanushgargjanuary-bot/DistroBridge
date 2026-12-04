@@ -88,7 +88,7 @@ def test_unowned_icon_is_never_overwritten(tmp_path, monkeypatch):
     existing = icons / "demo-app.png"
     existing.write_bytes(b"user-owned")
     icon = tmp_path / "valid.png"
-    icon.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n")
+    icon.write_bytes(b"\x89PNG\r\n\x1a\n")
     with pytest.raises(FileExistsError, match="not owned"):
         install_desktop_entry(_app(), icon_source=str(icon))
     assert existing.read_bytes() == b"user-owned"
