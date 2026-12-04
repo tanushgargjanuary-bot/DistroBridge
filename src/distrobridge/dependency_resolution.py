@@ -7,6 +7,7 @@ from __future__ import annotations
 import platform
 import shutil
 import subprocess
+import sys
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
@@ -394,6 +395,23 @@ def _analyze_elf_strategy(
             (), (), (), ("ELF architecture compatibility",), (), False,
             ("No architecture-specific compatibility evidence is available.",),
         )
+    expected_endian = sys.byteorder
+    if info.endian != expected_endian:
+        return StrategyReport(
+            "blocked", "high",
+            (f"ELF byte order {info.endian!r} does not match host byte order {expected_endian!r}.",),
+            (), (f"ELF endianness: {info.endian}",), (), (), (),
+            False,
+            ("A userspace container cannot change host CPU byte order.",),
+        )
+    expected_bits = {"x86_64": 64, "i386": 32, "aarch64": 64}.get(machine_alias)
+    if expected_bits is not None and info.bits != expected_bits:
+        return StrategyReport(
+            "unknown", "low",
+            (f"ELF class ({info.bits}-bit) is unusual for {info.machine}; ABI compatibility is not established.",),
+            (), (), (), ("ELF class and ABI compatibility",), (), False,
+            ("Do not infer multilib or ILP32 support from the machine name alone.",),
+        )
     if machine_alias == "i386" and host in {"x86_64", "amd64"} and info.bits == 32:
         return StrategyReport(
             "unknown", "low",
@@ -559,6 +577,14 @@ def _elf_compatibility_checks(
     machine = {"x86_64": "x86_64", "AArch64": "aarch64", "x86": "i386"}.get(info.machine)
     if machine is None:
         architecture_status, architecture_detail = "unknown", "ELF machine is not covered by the compatibility table."
+    elif info.endian != sys.byteorder:
+        architecture_status, architecture_detail = "fail", (
+            f"ELF byte order {info.endian!r} does not match host {sys.byteorder!r}."
+        )
+    elif info.bits != {"x86_64": 64, "aarch64": 64, "i386": 32}.get(machine):
+        architecture_status, architecture_detail = "unknown", (
+            f"{info.bits}-bit ELF class is not validated for {machine}."
+        )
     elif machine == "i386" and host in {"x86_64", "amd64"} and info.bits == 32:
         architecture_status, architecture_detail = "unknown", "32-bit compatibility requires multilib loader and library validation."
     elif machine not in aliases.get(host, {host}):
