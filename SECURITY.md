@@ -24,11 +24,11 @@ DistroBridge is a local application compatibility manager. It is not a general-p
 
 ### Container constraints
 
-DistroBridge accepts only rootless Podman or rootless Docker. Managed containers drop Linux capabilities by default, enable no-new-privileges, apply PID, memory and CPU limits, and do not mount the host root filesystem or display/audio sockets.
+DistroBridge accepts only rootless Podman or rootless Docker. Managed containers drop Linux capabilities by default, enable no-new-privileges, apply PID, memory and CPU limits, and do not mount the host root filesystem. By default, no display/audio sockets are exposed. Wayland and PipeWire forwarding are separately opt-in, currently Podman-only, and mount only individually validated sockets rather than the host runtime directory.
 
 Debian package installation and application runtime currently use a bridge-networked environment. Applications launched in that environment may access the network. Do not treat this mode as offline or network-isolated.
 
-The rootless container engine still shares the host kernel. Kernel vulnerabilities, container-runtime vulnerabilities, exposed user files, network services, and user-approved host mounts can affect the host. DistroBridge does not promise protection from malicious applications.
+Wayland socket access gives an application access to the user's compositor session; PipeWire socket access gives it access to the host audio service subject to PipeWire policy. Enable these only for applications you trust. Forwarded applications run under the mapped host UID/GID. The rootless container engine still shares the host kernel. Kernel vulnerabilities, container-runtime vulnerabilities, exposed user files, network services, and user-approved host mounts can affect the host. DistroBridge does not promise protection from malicious applications.
 
 ### Host changes
 
