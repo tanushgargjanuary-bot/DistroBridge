@@ -6,7 +6,6 @@ import os
 import shutil
 
 import pytest
-
 from distrobridge.dependency_resolution import collect_host_inventory
 from distrobridge.system import read_os_release
 
