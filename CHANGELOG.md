@@ -5,6 +5,7 @@ All notable changes to DistroBridge are documented here.
 ## [Unreleased]
 
 ### Added
+- ELF `DT_NEEDED` entries containing slashes are handled as pathnames; relative pathnames remain unknown when runtime working-directory context is unavailable.
 - Validate non-weak symbol-version requirements throughout the bounded transitive ELF dependency graph, with a shared inspection time budget.
 - Structured ELF preflight evidence for architecture, CPU ISA, interpreter, direct/transitive libraries and symbol-version checks in JSON compatibility output.
 - Validate the requested ELF program interpreter's existence, ELF class, endianness and machine before recommending native execution.
