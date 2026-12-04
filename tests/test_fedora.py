@@ -45,7 +45,7 @@ def test_create_fedora_environment_uses_restricted_rootless_container(monkeypatc
     assert "--cap-drop=ALL" in command
     assert "--privileged" not in command
     assert "--userns=keep-id" in command
-    assert "--network=bridge" in command
+    assert "--network=slirp4netns" in command
     assert "io.distrobridge.family=fedora" in command
     assert DEFAULT_FEDORA_IMAGE in command
     assert result.image == DEFAULT_FEDORA_IMAGE
