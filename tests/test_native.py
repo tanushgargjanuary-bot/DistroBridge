@@ -124,7 +124,7 @@ def test_inspect_elf_resolves_runpath_and_reports_library_path(tmp_path: Path, m
         "  Type: DYN (Position-Independent Executable file)\n"
         "      [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]\n"
         " 0x0000000000000001 (NEEDED) Shared library: [libdemo.so]\n"
-        f" 0x000000000000001d (RUNPATH) Library runpath: [$ORIGIN/lib]\n"
+        " 0x000000000000001d (RUNPATH) Library runpath: [$ORIGIN/lib]\n"
     )
 
     def fake_which(name):
