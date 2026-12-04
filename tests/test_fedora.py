@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from distrobridge.containers import ContainerEngine
+from distrobridge.containers import ContainerEngine, environment_container_name
 from distrobridge.session import HostSession
 from distrobridge.fedora import (
     DEFAULT_FEDORA_IMAGE,
