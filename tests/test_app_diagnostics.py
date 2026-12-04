@@ -74,7 +74,7 @@ def test_fedora_container_diagnostics_validate_family_and_executable(monkeypatch
     )
 
     def fake_container(engine_arg, *args, timeout=30):
-        output = "ID=fedora\n" if "os-release" in args else ""
+        output = "ID=fedora\n" if any("os-release" in str(arg) for arg in args) else ""
         return subprocess.CompletedProcess(args, 0, output, "")
 
     monkeypatch.setattr(app_diagnostics, "_container", fake_container)
