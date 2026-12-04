@@ -40,6 +40,7 @@ cp -R "$ROOT/src/distrobridge" "$STAGE/src/"
 printf '%s\n' "DistroBridge managed installation" > "$STAGE/.distrobridge-install"
 cat > "$LAUNCHER_TMP" <<'LAUNCHER'
 #!/bin/sh
+# DistroBridge-managed
 set -eu
 PREFIX=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 PACKAGE_ROOT="$PREFIX/lib/distrobridge/src"
