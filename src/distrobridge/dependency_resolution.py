@@ -13,6 +13,7 @@ from pathlib import Path
 
 from distrobridge.debian import DebianPackage, Dependency
 from distrobridge.inspection import ElfInfo, inspect_elf
+from distrobridge.debian_versions import satisfies_debian_version
 
 # Debian package -> likely host package candidates. This is deliberately conservative.
 MAPPING_VERSION = "1.0"
@@ -185,8 +186,32 @@ def _dependency_evidence(
         )
     if installed_candidates:
         versions = ", ".join(f"{name}={installed[name]}" for name in installed_candidates)
+        if dependency.version and package_manager == "dpkg-query" and dependency.package in installed:
+            try:
+                matches = satisfies_debian_version(
+                    installed[dependency.package], dependency.operator or "=", dependency.version
+                )
+            except (ValueError, KeyError):
+                return DependencyEvidence(
+                    dependency.package, candidates, "unknown", installed_candidates,
+                    missing_candidates,
+                    f"Installed Debian version {installed[dependency.package]} could not be compared safely.",
+                )
+            if not matches:
+                return DependencyEvidence(
+                    dependency.package, candidates, "missing", installed_candidates,
+                    missing_candidates,
+                    f"Installed Debian version {installed[dependency.package]} does not satisfy "
+                    f"{dependency.operator} {dependency.version}.",
+                )
+            return DependencyEvidence(
+                dependency.package, candidates, "unknown", installed_candidates,
+                missing_candidates,
+                f"Debian version constraint is satisfied ({versions} {dependency.operator} "
+                f"{dependency.version}); runtime ABI compatibility remains unverified.",
+            )
         qualifier = (
-            " Version constraint requires Debian version comparison, which is not inferred."
+            " Debian version constraints are not compared against non-Debian package versions."
             if dependency.version else ""
         )
         return DependencyEvidence(
