@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import socket
 import subprocess
 import tempfile
 import uuid
@@ -115,6 +116,99 @@ def test_real_rootless_fedora_build_inspect_install_and_execute_rpm(monkeypatch)
             assert launched.returncode == 0, launched.stderr
             remove_application(app.app_id)
             assert not desktop_path.exists()
+    finally:
+        if environment is not None:
+            remove_fedora_environment(engine, name, approved=True)
+
+
+@pytest.mark.skipif(
+    os.environ.get("DISTROBRIDGE_REAL_FEDORA_TESTS") != "1",
+    reason="Set DISTROBRIDGE_REAL_FEDORA_TESTS=1 to run real Fedora session socket tests",
+)
+def test_real_fedora_wayland_pipewire_socket_mounts(tmp_path, monkeypatch):
+    engine = detect_container_engine()
+    if engine is None or engine.kind != "podman":
+        pytest.fail("Real Fedora session tests require rootless Podman")
+    runtime = tmp_path / "xdg-runtime"
+    runtime.mkdir()
+    runtime.chmod(0o700)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    wayland = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    pipewire = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    wayland.bind(str(runtime / "wayland-0"))
+    pipewire.bind(str(runtime / "pipewire-0"))
+    name = f"fedora-session-{uuid.uuid4().hex[:10]}"
+    environment = None
+    try:
+        environment = create_fedora_environment(
+            engine, name, approved=True, wayland=True, pipewire=True,
+        )
+        assert environment.wayland is True
+        assert environment.pipewire is True
+        assert environment.family == "fedora"
+        for socket_name, host_socket in (
+            ("wayland-0", runtime / "wayland-0"),
+            ("pipewire-0", runtime / "pipewire-0"),
+        ):
+            target = f"/run/user/65534/{socket_name}"
+            inode = _container(
+                engine, "exec", environment.container_name,
+                "stat", "-c", "%i", target, timeout=20,
+            )
+            assert inode.returncode == 0, inode.stderr
+            assert inode.stdout.strip() == str(host_socket.stat().st_ino)
+            owner = _container(
+                engine, "exec", environment.container_name,
+                "stat", "-c", "%u:%g", target, timeout=20,
+            )
+            assert owner.returncode == 0, owner.stderr
+            assert owner.stdout.strip() == "65534:65534"
+        uid = _container(
+            engine, "exec", "--user", "65534:65534", environment.container_name,
+            "id", "-u", timeout=20,
+        )
+        assert uid.returncode == 0
+        assert uid.stdout.strip() == "65534"
+    finally:
+        if environment is not None:
+            remove_fedora_environment(engine, name, approved=True)
+        wayland.close()
+        pipewire.close()
+
+
+@pytest.mark.skipif(
+    os.environ.get("DISTROBRIDGE_REAL_FEDORA_DESKTOP_TESTS") != "1",
+    reason="Set DISTROBRIDGE_REAL_FEDORA_DESKTOP_TESTS=1 to test real Fedora GUI/audio protocols",
+)
+def test_real_fedora_wayland_and_pipewire_protocol_connections():
+    from distrobridge.fedora import run_fedora_application
+
+    engine = detect_container_engine()
+    if engine is None or engine.kind != "podman":
+        pytest.fail("Real Fedora desktop testing requires rootless Podman")
+    name = f"fedora-desktop-{uuid.uuid4().hex[:10]}"
+    environment = None
+    try:
+        environment = create_fedora_environment(
+            engine, name, approved=True, wayland=True, pipewire=True,
+        )
+        installed = _container(
+            engine, "exec", environment.container_name, "dnf", "install",
+            "--assumeyes", "--setopt=install_weak_deps=False",
+            "wayland-utils", "pipewire-utils", timeout=600,
+        )
+        if installed.returncode != 0:
+            pytest.fail(
+                f"Installing Fedora Wayland/PipeWire clients failed:\n"
+                f"{installed.stdout}\n{installed.stderr}"
+            )
+        assert run_fedora_application(
+            engine, environment.container_name, "/usr/bin/wayland-info",
+        ) == 0
+        assert run_fedora_application(
+            engine, environment.container_name, "/usr/bin/pw-cli", ["info", "0"],
+        ) == 0
     finally:
         if environment is not None:
             remove_fedora_environment(engine, name, approved=True)
