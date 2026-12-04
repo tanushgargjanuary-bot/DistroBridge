@@ -3,7 +3,8 @@
 **Snapshot:** 2026-12-04  
 **Release:** `0.10.0` preview  
 **Implementation baseline:** `b7d0d1375ab2d1edb4b7e8f95f0f8cb69c909bc8`  
-**State:** Feature development paused; stabilization and documentation handoff in progress on a dedicated branch.
+**Handoff merge:** `2d513fcfa9b388cf37bf1a8a15d32bc7f1aa96a9` (PR #30)  
+**State:** Feature development paused; repository stabilization and agent handoff merged to `main`.
 
 ## Executive summary
 
@@ -30,7 +31,7 @@ The command was `./scripts/acceptance.sh --arch-host`. The host test uses read-o
 
 ### CI
 
-Implementation baseline `b7d0d1375ab2d1edb4b7e8f95f0f8cb69c909bc8` passed GitHub Actions run [#47327129324](https://github.com/tanushgargjanuary-bot/DistroBridge/actions/runs/47327129324). The workflow covers Python 3.10–3.13, Ruff, the test suite, wheel build, user installation lifecycle, Arch userspace CI and rootless Debian/Fedora Podman smoke tests.
+Implementation baseline `b7d0d1375ab2d1edb4b7e8f95f0f8cb69c909bc8` passed GitHub Actions run [#47327129324](https://github.com/tanushgargjanuary-bot/DistroBridge/actions/runs/47327129324). The handoff merge commit `2d513fcfa9b388cf37bf1a8a15d32bc7f1aa96a9` also passed post-merge CI run [#47334340942](https://github.com/tanushgargjanuary-bot/DistroBridge/actions/runs/47334340942): all six jobs succeeded (Python 3.10–3.13, Arch userspace and rootless Podman smoke).
 
 ## Implemented surface
 
@@ -59,7 +60,7 @@ The 17 skips in the Omarchy full-suite run are opt-in or environment-gated tests
 
 ## Recommended next actions if work resumes
 
-1. Re-check current `main`, open PRs and CI. The baseline SHA above may no longer be HEAD after this handoff PR.
+1. Re-check current `main`, open PRs and CI before editing. The handoff merge SHA above is a snapshot, not a promise that it remains HEAD.
 2. Read [AGENTS.md](../AGENTS.md), [DEVELOPMENT.md](DEVELOPMENT.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](../SECURITY.md).
 3. Run lint and unit tests locally before editing.
 4. Prioritize the opt-in real rootless-container checks on Omarchy, then real desktop protocol checks, because those are the largest remaining evidence gaps.
