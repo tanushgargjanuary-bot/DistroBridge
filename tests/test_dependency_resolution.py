@@ -146,7 +146,7 @@ def test_architecture_qualified_dependency_remains_unknown():
 
 def test_debian_host_uses_debian_package_names_as_candidates():
     inventory = HostInventory(
-        "debian", "x86_64", "dpkg-query", (("libc6:amd64", "2.36-9"),), True
+        "debian", "x86_64", "dpkg-query", (("libc6", "2.36-9"),), True
     )
     report = analyze_debian_dependencies(
         _package(dependencies=((Dependency("libc6"),),)), inventory
