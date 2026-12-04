@@ -7,7 +7,7 @@ All notable changes to DistroBridge are documented here.
 ### Added
 - Bounded, read-only RPM metadata inspection including dependencies, provides, conflicts and validated file paths.
 - Rootless Podman Fedora 45 environments with DNF-based RPM installation and unprivileged application execution.
-- Real Fedora container CI smoke test that installs and executes the `hello` package.
+- Real Fedora container CI smoke test that builds a local RPM, inspects it on the host, installs it through DNF and executes its application.
 - Environment family ownership labels and safeguards against cross-backend operations.
 - Explicit `--real-fedora` maintainer acceptance mode.
 
