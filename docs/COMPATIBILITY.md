@@ -43,7 +43,20 @@ This document distinguishes implemented behavior, automated CI evidence and actu
 | Container engine | Not tested in this run |
 | Wayland/PipeWire protocol | Not tested in this run |
 
-The run used `./scripts/acceptance.sh --arch-host`. The harness reports host information, runs the full test suite, verifies a temporary user-scoped installation lifecycle, and then runs the explicitly gated host inventory test. The host test checks Arch-family identity and queries pacman read-only. It does not install host packages, refresh repositories, create containers or change desktop integration. The 17 skips include opt-in integrations and tests gated for other CI/host environments; the dedicated host test was then executed and passed separately.
+The run used `./scripts/acceptance.sh --arch-host`. The harness reports host information, runs the full test suite, verifies a temporary user-scoped installation lifecycle, and then runs the explicitly gated host inventory test. The host test checks Arch-family identity and queries pacman read-only. It does not install host packages, refresh repositories, create containers or change desktop integration. The 17 skips in the Omarchy full-suite run break down as follows:
+
+| Skipped tests | Count | Reason |
+|---|---:|---|
+| Arch userspace integration | 1 | Reserved for the dedicated Arch Linux CI container |
+| Arch/Omarchy host integration in the general suite | 1 | Explicitly gated; run separately by `--arch-host`, where it passed |
+| Debian version parity cases | 9 | `dpkg` is not installed on Omarchy; Arch package versions are intentionally not compared with Debian package version constraints |
+| Real Debian container checks | 2 | Require the opt-in `DISTROBRIDGE_REAL_CONTAINER_TESTS=1` mode |
+| Real Debian desktop protocol check | 1 | Requires the opt-in `DISTROBRIDGE_REAL_DESKTOP_TESTS=1` mode |
+| Real Fedora container check | 1 | Requires the opt-in `DISTROBRIDGE_REAL_FEDORA_TESTS=1` mode |
+| Real Fedora desktop protocol checks | 2 | Require the opt-in `DISTROBRIDGE_REAL_FEDORA_DESKTOP_TESTS=1` mode |
+| **Total** | **17** | |
+
+The dedicated host test was then executed and passed separately. The skipped real-container and desktop tests were not attempted.
 
 ## Host acceptance procedure
 
