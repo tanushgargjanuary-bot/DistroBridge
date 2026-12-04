@@ -308,3 +308,45 @@ def test_forwarded_session_fails_closed_for_stale_socket(tmp_path, monkeypatch):
             _validate_forwarded_session(engine, "distrobridge-test", metadata)
     finally:
         handle.close()
+
+
+def test_run_application_uses_mapped_uid_and_only_enabled_session_variables(monkeypatch):
+    captured = {}
+    uid = 1234
+    metadata = {
+        "wayland": "true",
+        "pipewire": "true",
+        "uid": str(uid),
+        "gid": "1234",
+        "runtime_dir": "/run/user/1234",
+        "wayland_display": "wayland-0",
+    }
+    monkeypatch.setattr("distrobridge.containers._session_metadata", lambda *args: metadata)
+    monkeypatch.setattr(
+        "distrobridge.containers._validate_forwarded_session",
+        lambda *args: (uid, uid, "/run/user/1234", []),
+    )
+    monkeypatch.setattr("distrobridge.containers._assert_debian", lambda *args: None)
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr("distrobridge.containers.subprocess.run", fake_run)
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    assert run_application(engine, "distrobridge-desktop", "/usr/bin/demo") == 0
+    command = captured["command"]
+    assert command[command.index("--user") + 1] == "1234:1234"
+    assert "XDG_RUNTIME_DIR=/run/user/1234" in command
+    assert "WAYLAND_DISPLAY=wayland-0" in command
+    assert "PIPEWIRE_REMOTE=pipewire-0" in command
+
+
+def test_environment_create_cli_parses_explicit_session_flags():
+    from distrobridge.cli import _parser
+
+    args = _parser().parse_args([
+        "environment", "create", "desktop", "--wayland", "--pipewire",
+    ])
+    assert args.wayland is True
+    assert args.pipewire is True
