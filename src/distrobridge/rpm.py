@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import struct
+from pathlib import PurePosixPath
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import BinaryIO
@@ -30,6 +31,9 @@ TAG_CONFLICTNAME = 1054
 TAG_CONFLICTVERSION = 1055
 TAG_PROVIDEFLAGS = 1112
 TAG_PROVIDEVERSION = 1113
+TAG_DIRINDEXES = 1116
+TAG_BASENAMES = 1117
+TAG_DIRNAMES = 1118
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,7 @@ class RpmPackage:
     requires: tuple[RpmDependency, ...]
     provides: tuple[RpmDependency, ...]
     conflicts: tuple[RpmDependency, ...]
+    files: tuple[str, ...]
 
 
 def _read_exact(stream: BinaryIO, size: int, label: str) -> bytes:
@@ -148,6 +153,32 @@ def _dependencies(
     )
 
 
+def _file_paths(header: dict[int, tuple[int, list[object]]]) -> tuple[str, ...]:
+    basenames = header.get(TAG_BASENAMES, (0, []))[1]
+    dirnames = header.get(TAG_DIRNAMES, (0, []))[1]
+    indexes = header.get(TAG_DIRINDEXES, (0, []))[1]
+    if not (len(basenames) == len(indexes) or not basenames and not indexes):
+        raise ValueError("Inconsistent RPM file-list metadata arrays")
+    if bool(basenames) != bool(dirnames):
+        raise ValueError("Incomplete RPM file-list metadata")
+    paths = []
+    for basename, index in zip(basenames, indexes):
+        if not isinstance(index, int) or index < 0 or index >= len(dirnames):
+            raise ValueError("Invalid RPM file-list directory index")
+        directory = str(dirnames[index])
+        name = str(basename)
+        if (
+            not directory.startswith("/")
+            or ".." in PurePosixPath(directory).parts
+            or not name
+            or "/" in name
+            or name in {".", ".."}
+        ):
+            raise ValueError("Unsafe path in RPM file-list metadata")
+        paths.append(directory.rstrip("/") + "/" + name)
+    return tuple(paths)
+
+
 def inspect_rpm(path: str | Path) -> RpmPackage:
     """Inspect RPM lead and metadata headers without running scripts or reading payload."""
     target = Path(path).expanduser()
@@ -177,6 +208,7 @@ def inspect_rpm(path: str | Path) -> RpmPackage:
         requires=_dependencies(header, TAG_REQUIRENAME, TAG_REQUIREVERSION, TAG_REQUIREFLAGS),
         provides=_dependencies(header, TAG_PROVIDENAME, TAG_PROVIDEVERSION, TAG_PROVIDEFLAGS),
         conflicts=_dependencies(header, TAG_CONFLICTNAME, TAG_CONFLICTVERSION, TAG_CONFLICTFLAGS),
+        files=_file_paths(header),
     )
 
 
