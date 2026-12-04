@@ -10,7 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from distrobridge import __version__
-from distrobridge.apps import (
+from distrobridge.app_diagnostics import diagnose_application, diagnose_registry, finding_dict, repair_plan\nfrom distrobridge.apps import (
     install_app_desktop,
     launch_application,
     list_applications,
@@ -56,7 +56,7 @@ def _parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("info", help="Show host information")
-    sub.add_parser("doctor", help="Check optional host tools and runtimes")
+    doctor = sub.add_parser("doctor", help="Check optional host tools and runtimes")\n    doctor.add_argument("--json", action="store_true", help="Emit machine-readable diagnostics")
 
     detect = sub.add_parser("detect", help="Identify an application without executing it")
     detect.add_argument("path", type=Path)
@@ -84,7 +84,7 @@ def _parser() -> argparse.ArgumentParser:
 
     apps = sub.add_parser("apps", help="Manage registered applications and desktop launchers")
     apps_sub = apps.add_subparsers(dest="apps_action", required=True)
-    apps_sub.add_parser("list", help="List registered applications")
+    apps_sub.add_parser("list", help="List registered applications")\n    app_diagnose = apps_sub.add_parser("diagnose", help="Diagnose one application or the full registry")\n    app_diagnose.add_argument("app_id", nargs="?")\n    app_diagnose.add_argument("--json", action="store_true", help="Emit JSON findings")\n    app_plan = apps_sub.add_parser("repair-plan", help="Show safe, non-mutating repair actions")\n    app_plan.add_argument("app_id", nargs="?")\n    app_repair = apps_sub.add_parser("repair", help="Apply supported safe repairs after approval")\n    app_repair.add_argument("app_id")\n    app_repair.add_argument("--yes", action="store_true", help="Approve desktop entry regeneration")
 
     app_show = apps_sub.add_parser("show", help="Show a registered application")
     app_show.add_argument("app_id")
