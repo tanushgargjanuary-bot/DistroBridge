@@ -57,6 +57,10 @@ The strategy is one of:
 
 ELF preflight exposes independent checks for architecture, CPU ISA, program interpreter, direct libraries, transitive libraries and symbol versions. Each check is `pass`, `fail`, `unknown` or `not_applicable`. The overall strategy is derived from the same single inspection result. Consumers should display both the decision and its evidence; they must not reinterpret a check as stronger proof than it provides.
 
+### ELF loader inspection boundary
+
+A `DT_NEEDED` value containing a slash is interpreted as a pathname by the dynamic loader. DistroBridge inspects absolute pathnames directly and does not apply library search directories to them. Relative pathnames remain unknown because their resolution depends on the runtime working directory. This inspection remains metadata-only; it never loads the referenced library.
+
 ## Non-negotiable safety invariants
 
 1. **Inspection is read-only.** Do not execute inspected applications, source package scripts, use `ldd` on untrusted binaries, or load target libraries.
