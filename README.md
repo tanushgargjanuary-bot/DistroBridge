@@ -94,6 +94,7 @@ Containers are not a complete security boundary for hostile software. Do not run
 ## Known limitations
 
 - Dependency expressions are parsed, but full Debian version comparison and dependency satisfiability are delegated to APT.
+- ELF analysis resolves declared libraries through RPATH/RUNPATH, the linker cache and standard paths, and checks library ELF class/machine. It does not prove symbol-version compatibility, account for every runtime `dlopen` call, or reproduce the process `LD_LIBRARY_PATH` environment.
 - The control archive parser currently supports gzip, xz and bzip2 compression; zstd-compressed control archives are not yet supported.
 - The initial environment is Debian stable-slim; arbitrary distributions and cross-architecture emulation are not supported.
 - GUI applications need display/audio integration, which is intentionally not enabled automatically.
