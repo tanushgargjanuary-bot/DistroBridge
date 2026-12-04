@@ -224,7 +224,6 @@ def run_application(
         or ".." in Path(executable).parts
     ):
         raise ValueError("Application executable must be an absolute path inside an allowed application directory")
-    _assert_debian(engine, container_name)
     command = ["exec"]
     if interactive:
         command.extend(["--interactive", "--tty"])
@@ -233,6 +232,7 @@ def run_application(
         if not working_directory.startswith("/") or ".." in Path(working_directory).parts:
             raise ValueError("Container working directory must be a safe absolute path")
         command.extend(["--workdir", working_directory])
+    _assert_debian(engine, container_name)
     command.extend([
         container_name, "env", "HOME=/tmp", executable, *args
     ])
