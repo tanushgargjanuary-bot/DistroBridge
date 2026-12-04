@@ -10,6 +10,12 @@ from dataclasses import asdict
 from pathlib import Path
 
 from distrobridge import __version__
+from distrobridge.app_diagnostics import (
+    diagnose_application,
+    diagnose_registry,
+    finding_dict,
+    repair_plan,
+)
 from distrobridge.apps import (
     install_app_desktop,
     launch_application,
@@ -56,7 +62,8 @@ def _parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("info", help="Show host information")
-    sub.add_parser("doctor", help="Check optional host tools and runtimes")
+    doctor = sub.add_parser("doctor", help="Check optional host tools and runtimes")
+    doctor.add_argument("--json", action="store_true", help="Emit machine-readable diagnostics")
 
     detect = sub.add_parser("detect", help="Identify an application without executing it")
     detect.add_argument("path", type=Path)
@@ -85,6 +92,14 @@ def _parser() -> argparse.ArgumentParser:
     apps = sub.add_parser("apps", help="Manage registered applications and desktop launchers")
     apps_sub = apps.add_subparsers(dest="apps_action", required=True)
     apps_sub.add_parser("list", help="List registered applications")
+    app_diagnose = apps_sub.add_parser("diagnose", help="Diagnose one application or the full registry")
+    app_diagnose.add_argument("app_id", nargs="?")
+    app_diagnose.add_argument("--json", action="store_true", help="Emit JSON findings")
+    app_plan = apps_sub.add_parser("repair-plan", help="Show safe, non-mutating repair actions")
+    app_plan.add_argument("app_id", nargs="?")
+    app_repair = apps_sub.add_parser("repair", help="Apply supported safe repairs after approval")
+    app_repair.add_argument("app_id")
+    app_repair.add_argument("--yes", action="store_true", help="Approve desktop entry regeneration")
 
     app_show = apps_sub.add_parser("show", help="Show a registered application")
     app_show.add_argument("app_id")
@@ -177,11 +192,17 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(host_info(), indent=2))
 
         elif args.command == "doctor":
-            for name in ("java", "readelf", "pacman", "apt-get", "podman", "docker", "distrobox"):
-                print(f"{name:12} {shutil.which(name) or 'not found'}")
-            engine = detect_container_engine()
-            detail = f"{engine.kind} {engine.version}" if engine else "not available"
-            print(f"{'rootless engine':16} {detail}")
+            if args.json:
+                print(json.dumps({
+                    "host": host_info(),
+                    "findings": [finding_dict(item) for item in diagnose_registry()],
+                }, indent=2))
+            else:
+                for name in ("java", "readelf", "pacman", "apt-get", "podman", "docker", "distrobox"):
+                    print(f"{name:12} {shutil.which(name) or 'not found'}")
+                engine = detect_container_engine()
+                detail = f"{engine.kind} {engine.version}" if engine else "not available"
+                print(f"{'rootless engine':16} {detail}")
 
         elif args.command == "detect":
             print(json.dumps(asdict(detect_file(args.path)), indent=2))
@@ -243,6 +264,49 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "apps":
             if args.apps_action == "list":
                 print(json.dumps(list_applications(), indent=2))
+            elif args.apps_action in {"diagnose", "repair-plan"}:
+                findings = (
+                    diagnose_application(get_application(args.app_id))
+                    if args.app_id else diagnose_registry()
+                )
+                payload = [finding_dict(item) for item in findings]
+                if args.apps_action == "diagnose":
+                    print(json.dumps(payload, indent=2))
+                else:
+                    print(json.dumps({
+                        "findings": payload,
+                        "repair_plan": repair_plan(findings),
+                    }, indent=2))
+            elif args.apps_action == "repair":
+                app = get_application(args.app_id)
+                findings = diagnose_application(app)
+                candidates = [
+                    item for item in findings
+                    if item.code in {"DESKTOP_ENTRY_MISSING", "DESKTOP_ENTRY_NOT_INSTALLED"}
+                ]
+                if not candidates:
+                    print("No supported safe repair is available.")
+                    return 0
+                if (
+                    app.backend != "native" or not app.artifact_path
+                    or not Path(app.artifact_path).is_file()
+                ):
+                    print(
+                        "Repair blocked: application payload must exist and use the native backend.",
+                        file=sys.stderr,
+                    )
+                    return 2
+                if not _approve(
+                    f"Regenerate the DistroBridge desktop entry for {args.app_id!r}?",
+                    args.yes,
+                ):
+                    return 1
+                repaired = install_app_desktop(args.app_id)
+                if not repaired.desktop_entry or not Path(repaired.desktop_entry).is_file():
+                    raise RuntimeError("Desktop entry repair did not verify successfully")
+                print(json.dumps({
+                    "repaired": True, "desktop_entry": repaired.desktop_entry,
+                }, indent=2))
             elif args.apps_action == "show":
                 print(json.dumps(asdict(get_application(args.app_id)), indent=2))
             elif args.apps_action == "register":
