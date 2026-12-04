@@ -71,3 +71,8 @@ jobs:
         env:
           DISTROBRIDGE_REAL_CONTAINER_TESTS: "1"
         run: pytest -q tests/test_real_container_integration.py
+
+      - name: Run real Fedora rootless Podman package test
+        env:
+          DISTROBRIDGE_REAL_FEDORA_TESTS: "1"
+        run: pytest -q tests/test_real_fedora_integration.py
