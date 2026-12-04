@@ -56,6 +56,9 @@ def _rpm(path: Path) -> Path:
         (1054, 8, ["old-library"]),
         (1055, 8, ["1.0"]),
         (1053, 4, [8]),
+        (1116, 4, [0, 1]),
+        (1117, 8, ["demo", "demo.conf"]),
+        (1118, 8, ["/usr/bin/", "/etc/demo/"]),
     ]
     main = _header(tags)
     path.write_bytes(lead + signature + main + b"payload-not-read")
@@ -74,6 +77,7 @@ def test_inspect_rpm_reads_metadata_without_reading_payload(tmp_path: Path):
     assert package.requires[0].version == "GLIBC_2.34"
     assert [item.name for item in package.provides] == ["demo", "demo-cli"]
     assert package.conflicts[0].name == "old-library"
+    assert package.files == ("/usr/bin/demo", "/etc/demo/demo.conf")
 
 
 def test_reject_invalid_rpm_signature(tmp_path: Path):
