@@ -143,7 +143,7 @@ def _validate_forwarded_session(
     display = metadata.get("wayland_display")
     if wayland and display != session.wayland_display:
         raise RuntimeError("WAYLAND_DISPLAY changed; recreate the environment")
-    runtime_target = f"/run/user/{uid}"
+    runtime_target = "/run/user/65534"
     mounted: list[tuple[Path, str]] = []
     if wayland and session.wayland_socket:
         mounted.append((session.wayland_socket, f"{runtime_target}/{session.wayland_display}"))
@@ -159,7 +159,7 @@ def _validate_forwarded_session(
                 "A forwarded session socket is stale or unavailable inside the container. "
                 "Remove and recreate the environment from the current desktop session."
             )
-    return uid, gid, runtime_target, mounted
+    return 65534, 65534, runtime_target, mounted
 
 
 def create_environment(
@@ -211,12 +211,15 @@ def create_environment(
         "--init", "--ipc=private", "--uts=private", "--network=bridge",
     ]
     if engine.kind == "podman":
-        args.append("--userns=keep-id")
+        if session is None:
+            args.append("--userns=keep-id")
+        else:
+            args.append("--userns=keep-id:uid=65534,gid=65534")
     if session is not None:
-        runtime_target = f"/run/user/{session.uid}"
+        runtime_target = "/run/user/65534"
         args.extend([
             "--tmpfs",
-            f"{runtime_target}:rw,noexec,nosuid,nodev,size=1m,mode=0700,uid={session.uid},gid={session.gid}",
+            f"{runtime_target}:rw,noexec,nosuid,nodev,size=1m,mode=0700,uid=65534,gid=65534",
             "--label", f"io.distrobridge.session.wayland={str(requested_wayland).lower()}",
             "--label", f"io.distrobridge.session.pipewire={str(requested_pipewire).lower()}",
             "--label", f"io.distrobridge.session.uid={session.uid}",
