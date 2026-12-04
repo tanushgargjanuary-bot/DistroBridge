@@ -25,13 +25,14 @@ On each target host:
 
 1. Install DistroBridge development dependencies from the repository instructions.
 2. Run ./scripts/acceptance.sh.
-3. Run ./scripts/acceptance.sh --real-container on a host with a configured rootless Podman or Docker engine. This may download debian:stable-slim and creates/removes a temporary test container.
-4. Record distribution name/version, kernel, Python version, container engine/version, and exact pass/fail output below.
-5. Repeat after a clean install and after upgrading an existing user installation.
+3. Run ./scripts/acceptance.sh --real-container on a host with rootless Podman or Docker. This may download debian:stable-slim and creates/removes temporary test containers.
+4. On an active Wayland + PipeWire desktop with rootless Podman and network access, run ./scripts/acceptance.sh --real-desktop. This installs Wayland/PipeWire client utilities in a disposable Debian container and tests real protocol connections.
+5. Record distribution name/version, kernel, Python version, container engine/version, and exact pass/fail output below.
+6. Repeat after a clean install and after upgrading an existing user installation.
 
 ## Host result log
 
-Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman Debian lifecycle and dummy Wayland/PipeWire socket-mount tests. These tests validate mount and UID behavior, not an actual compositor or audio stream. No manually verified Arch/Omarchy or Debian/Ubuntu host results are currently recorded.
+Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman Debian lifecycle and dummy Wayland/PipeWire socket-mount tests. These tests validate mount and UID behavior, not an actual compositor or audio stream. No manually verified Arch/Omarchy or Debian/Ubuntu host results are currently recorded. The real desktop protocol harness is available but has not yet been run on a maintainer host.
 
 | Host | Distribution/version | Kernel | Engine/version | Acceptance result | Date |
 |---|---|---|---|---|---|
