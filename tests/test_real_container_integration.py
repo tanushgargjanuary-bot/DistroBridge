@@ -72,6 +72,12 @@ def test_real_rootless_wayland_pipewire_socket_mounts(tmp_path, monkeypatch):
         )
         assert environment.wayland is True
         assert environment.pipewire is True
+        runtime_owner = _container(
+            engine, "exec", environment.container_name, "stat", "-c", "%u:%g",
+            "/run/user/65534", timeout=20,
+        )
+        assert runtime_owner.returncode == 0
+        assert runtime_owner.stdout.strip() == "65534:65534"
         for socket_name in ("wayland-0", "pipewire-0"):
             mounted = _container(
                 engine, "exec", environment.container_name, "stat", "-c", "%u:%g",
