@@ -24,6 +24,10 @@ This document separates implemented code paths from environments that have actua
 | X11 / PulseAudio / DBus / portals | Not implemented | Not tested | Unsupported |
 | Cross-architecture emulation | Not implemented | Not tested | Unsupported |
 
+## ELF dependency path handling
+
+A `DT_NEEDED` entry containing a slash is a pathname, not a library name to search through RPATH, RUNPATH, the linker cache or standard library directories. Absolute paths are inspected exactly as declared. Relative slash-containing paths are reported as unknown because their resolution depends on the application's runtime working directory, which a static inspection cannot safely assume. The same rule applies to transitive dependencies.
+
 ## Host acceptance procedure
 
 On each target host:
