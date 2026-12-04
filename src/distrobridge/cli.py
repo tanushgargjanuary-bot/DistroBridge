@@ -24,6 +24,7 @@ from distrobridge.containers import (
 )
 from distrobridge.debian import inspect_deb, package_dict
 from distrobridge.dependency_resolution import (
+    MAPPING_VERSION,
     analyze_debian_dependencies,
     analyze_elf_strategy,
     collect_host_inventory,
@@ -160,11 +161,13 @@ def main(argv: list[str] | None = None) -> int:
                     "backend": asdict(select_backend(args.path)),
                     "compatibility": report_dict(analyze_debian_package(package)),
                     "strategy": strategy_dict(strategy),
+                    "mapping_version": MAPPING_VERSION,
                     "package": package_dict(package),
                 }
             elif detection.format in {"elf", "appimage"}:
                 result = {
                     "strategy": strategy_dict(analyze_elf_strategy(args.path)),
+                    "mapping_version": MAPPING_VERSION,
                     "host_inventory": {
                         "distribution": inventory.distribution,
                         "architecture": inventory.architecture,
