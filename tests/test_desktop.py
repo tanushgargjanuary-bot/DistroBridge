@@ -92,3 +92,25 @@ def test_unowned_icon_is_never_overwritten(tmp_path, monkeypatch):
     with pytest.raises(FileExistsError, match="not owned"):
         install_desktop_entry(_app(), icon_source=str(icon))
     assert existing.read_bytes() == b"user-owned"
+
+
+def test_svg_event_handler_rejected(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    icon = tmp_path / "event.svg"
+    icon.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="event handlers"):
+        install_desktop_entry(_app(), icon_source=str(icon))
+
+
+def test_svg_doctype_rejected(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    icon = tmp_path / "doctype.svg"
+    icon.write_text(
+        '<!DOCTYPE svg><svg xmlns="http://www.w3.org/2000/svg"></svg>',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="entities"):
+        install_desktop_entry(_app(), icon_source=str(icon))
