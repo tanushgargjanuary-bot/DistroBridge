@@ -15,6 +15,7 @@ from distrobridge.debian import DebianPackage, Dependency
 from distrobridge.inspection import ElfInfo, inspect_elf
 
 # Debian package -> likely host package candidates. This is deliberately conservative.
+MAPPING_VERSION = "1.0"
 # Values are discovery hints, not assertions of equivalent versions or ABI.
 DEBIAN_TO_HOST: dict[str, tuple[str, ...]] = {
     "libc6": ("glibc",),
