@@ -1,0 +1,53 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from distrobridge.app_diagnostics import (
+    diagnose_application, diagnose_registry, repair_plan,
+)
+from distrobridge.registry import Application
+
+
+def test_missing_native_artifact_is_diagnosed_without_execution(tmp_path):
+    app = Application("missing", "Missing", "native", artifact_path=str(tmp_path / "gone"))
+    findings = diagnose_application(app)
+    assert findings[0].code == "NATIVE_ARTIFACT_MISSING"
+    assert findings[0].repairable is False
+    assert not (tmp_path / "gone").exists()
+
+
+def test_missing_working_directory_and_desktop_entry_are_reported(tmp_path):
+    app = Application(
+        "demo", "Demo", "native", artifact_path=str(tmp_path / "missing-app"),
+        working_directory=str(tmp_path / "missing-dir"),
+        desktop_entry=str(tmp_path / "missing.desktop"),
+    )
+    codes = {item.code for item in diagnose_application(app)}
+    assert {"WORKING_DIRECTORY_MISSING", "DESKTOP_ENTRY_MISSING", "NATIVE_ARTIFACT_MISSING"} <= codes
+
+
+def test_uninstalled_desktop_entry_is_a_safe_repair_plan():
+    app = Application("demo", "Demo", "native", artifact_path="/tmp/not-present")
+    findings = diagnose_application(app)
+    plan = repair_plan(findings)
+    assert any(item["code"] == "DESKTOP_ENTRY_NOT_INSTALLED" for item in plan)
+    assert all(item["safe_to_automate"] for item in plan)
+
+
+def test_corrupt_registry_is_reported_and_preserved(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    target = tmp_path / "distrobridge" / "apps.json"
+    target.parent.mkdir()
+    target.write_text("{broken", encoding="utf-8")
+    findings = diagnose_registry()
+    assert findings[0].code == "REGISTRY_UNREADABLE"
+    assert target.read_text(encoding="utf-8") == "{broken"
+
+
+def test_finding_has_stable_machine_readable_fields(tmp_path):
+    app = Application("missing", "Missing", "native", artifact_path=str(tmp_path / "gone"))
+    item = diagnose_application(app)[0]
+    payload = json.loads(json.dumps(item.__dict__))
+    assert payload["diagnosable"] is True
+    assert payload["requires_user_action"] is True
