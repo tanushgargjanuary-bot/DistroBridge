@@ -6,11 +6,15 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 
 > **Status: v0.10.0 preview.** Core inspection, Debian and Fedora container workflows, unified native/Debian/Fedora application registration, diagnostics, user-level installation, and opt-in Debian and Fedora Wayland/PipeWire forwarding are implemented. Real desktop protocol tests and multi-distribution host acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
 
+## Architecture
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for system boundaries, compatibility decision rules, safety invariants and extension guidance.
+
 ## Capabilities
 
 - Standard-library-only runtime CLI; no Typer or Rich runtime dependencies
 - Java runtime discovery, JAR manifest inspection and Java execution
-- ELF metadata inspection using readelf; checks direct and transitive shared-library dependencies, symbol versions, interpreter ELF compatibility and GNU x86-64 ISA requirements; never uses ldd on untrusted files
+- ELF metadata inspection using readelf; checks direct and transitive shared-library dependencies and their symbol versions, interpreter ELF compatibility and GNU x86-64 ISA requirements; never uses ldd on untrusted files
 - AppImage signature checks and native execution planning
 - Debian .deb control metadata inspection without extracting package payloads
 - RPM metadata inspection (name, epoch/version/release, architecture, summary, requires, provides and conflicts) without reading or extracting payloads
@@ -19,7 +23,7 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 - Read-only Arch/Debian host package inventory
 - Data-driven Debian-to-host package candidate mapping (explicitly not treated as ABI proof)
 - Explainable native/container/blocked/unknown strategy analysis for ELF binaries and Debian packages
-- JSON compatibility reports with satisfied, missing, conflicting and unknown evidence
+- JSON compatibility reports with per-check pass/fail/unknown/not-applicable evidence and an explainable final strategy
 - Rootless Podman (preferred) or rootless Docker detection
 - Persistent Debian stable-slim and Fedora 45 environments with explicit create/install/remove approval
 - APT-based Debian and DNF-based Fedora package installation inside rootless containers

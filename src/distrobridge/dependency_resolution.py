@@ -8,7 +8,7 @@ import platform
 import shutil
 import subprocess
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from distrobridge.debian import DebianPackage, Dependency
@@ -99,6 +99,14 @@ class DependencyEvidence:
 
 
 @dataclass(frozen=True)
+class CompatibilityCheck:
+    name: str
+    status: str
+    detail: str
+    evidence: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class StrategyReport:
     strategy: str
     evidence_level: str
@@ -111,6 +119,7 @@ class StrategyReport:
     host_mutations: bool
     limitations: tuple[str, ...]
     dependencies: tuple[DependencyEvidence, ...] = ()
+    checks: tuple[CompatibilityCheck, ...] = ()
 
 
 def _run_readonly(
@@ -363,7 +372,7 @@ def analyze_debian_dependencies(
     )
 
 
-def analyze_elf_strategy(
+def _analyze_elf_strategy(
     path: str | Path,
     *,
     host_architecture: str | None = None,
@@ -485,12 +494,30 @@ def analyze_elf_strategy(
             False,
             ("Transitive lookup approximates loader search paths; runtime environment variables and all loader rules are not reproduced.",),
         )
+    if info.transitive_version_missing:
+        missing_versions = tuple(
+            f"{library} requires {version}" for library, version in info.transitive_version_missing
+        )
+        return StrategyReport(
+            "container", "conditional",
+            ("Transitive shared libraries require symbol versions absent from selected host libraries.",),
+            (), missing_versions, (), (), ("Validate the complete library ABI closure in a compatible userspace.",),
+            False,
+            ("Symbol-version presence is metadata evidence, not proof of function-level ABI compatibility.",),
+        )
     if info.transitive_unknown:
         return StrategyReport(
             "unknown", "low",
             ("The transitive shared-library dependency graph could not be fully inspected.",),
             (), (), (), info.transitive_unknown, (), False,
             ("A bounded readelf inspection failed or reached a dependency graph limit; native execution is not confirmed.",),
+        )
+    if info.transitive_version_unknown:
+        return StrategyReport(
+            "unknown", "low",
+            ("Symbol-version compatibility for one or more transitive libraries could not be verified.",),
+            (), (), (), info.transitive_version_unknown, (), False,
+            ("Incomplete transitive symbol-version evidence cannot support a native recommendation.",),
         )
     if info.version_unknown or not info.version_checked:
         return StrategyReport(
@@ -519,6 +546,124 @@ def analyze_elf_strategy(
         tuple(f"{name} => {path}" for name, path in info.resolved), (), (), (), (), False,
         ("Runtime behavior, symbol-version compatibility and optional dlopen dependencies are not guaranteed.",),
     )
+
+
+def _elf_compatibility_checks(
+    info: ElfInfo, host: str, cpu_flags: set[str] | None
+) -> tuple[CompatibilityCheck, ...]:
+    aliases = {
+        "x86_64": {"x86_64", "amd64"}, "amd64": {"x86_64", "amd64"},
+        "aarch64": {"aarch64", "arm64"}, "arm64": {"aarch64", "arm64"},
+        "i686": {"x86", "i386"}, "i386": {"x86", "i386"},
+    }
+    machine = {"x86_64": "x86_64", "AArch64": "aarch64", "x86": "i386"}.get(info.machine)
+    if machine is None:
+        architecture_status, architecture_detail = "unknown", "ELF machine is not covered by the compatibility table."
+    elif machine == "i386" and host in {"x86_64", "amd64"} and info.bits == 32:
+        architecture_status, architecture_detail = "unknown", "32-bit compatibility requires multilib loader and library validation."
+    elif machine not in aliases.get(host, {host}):
+        architecture_status, architecture_detail = "fail", f"{info.machine} does not match host {host}."
+    else:
+        architecture_status, architecture_detail = "pass", "ELF machine matches the host architecture."
+
+    if not info.isa_checked:
+        isa_status, isa_detail = "unknown", "GNU property notes were not verified."
+    elif not info.isa_level:
+        isa_status, isa_detail = "not_applicable", "No GNU x86 ISA requirement declared."
+    else:
+        required = X86_64_ISA_FLAGS.get(info.isa_level)
+        if required is None or cpu_flags is None:
+            isa_status, isa_detail = "unknown", "Required ISA level or effective host CPU flags are unavailable."
+        elif required.issubset(cpu_flags):
+            isa_status, isa_detail = "pass", f"Host exposes the required {info.isa_level} feature set."
+        else:
+            isa_status, isa_detail = "fail", f"Host lacks features required by {info.isa_level}."
+
+    if not info.readelf_available:
+        interpreter_status, interpreter_detail = "unknown", "PT_INTERP metadata was not inspected."
+    elif not info.interpreter:
+        interpreter_status, interpreter_detail = "not_applicable", "ELF does not request a program interpreter."
+    else:
+        interpreter_status = {
+            "compatible": "pass", "missing": "fail", "incompatible": "fail",
+            "unknown": "unknown", "not-checked": "unknown",
+        }.get(info.interpreter_status, "unknown")
+        interpreter_detail = f"Interpreter status: {info.interpreter_status} ({info.interpreter})."
+
+    if not info.readelf_available:
+        direct_status = "unknown"
+    elif info.missing or info.incompatible:
+        direct_status = "fail"
+    elif not info.needed:
+        direct_status = "not_applicable"
+    elif not any(
+        "readelf" in warning.lower() for warning in info.warnings
+    ):
+        direct_status = "pass"
+    else:
+        direct_status = "unknown"
+
+    if not info.readelf_available:
+        transitive_status = "unknown"
+    elif info.transitive_missing or info.transitive_incompatible:
+        transitive_status = "fail"
+    elif info.transitive_unknown or info.missing or info.incompatible:
+        transitive_status = "unknown"
+    elif info.resolved:
+        transitive_status = "pass"
+    else:
+        transitive_status = "not_applicable"
+
+    if not info.readelf_available:
+        version_status = "unknown"
+    elif info.version_missing or info.transitive_version_missing:
+        version_status = "fail"
+    elif (info.version_unknown or info.transitive_version_unknown or not info.version_checked
+          or info.missing or info.incompatible):
+        version_status = "unknown"
+    elif info.needed and info.resolved:
+        version_status = "pass"
+    else:
+        version_status = "not_applicable"
+
+    return (
+        CompatibilityCheck("architecture", architecture_status, architecture_detail),
+        CompatibilityCheck("cpu_isa", isa_status, isa_detail),
+        CompatibilityCheck("interpreter", interpreter_status, interpreter_detail),
+        CompatibilityCheck("direct_libraries", direct_status,
+                           "Direct DT_NEEDED library resolution.", info.missing),
+        CompatibilityCheck("transitive_libraries", transitive_status,
+                           "Bounded recursive DT_NEEDED dependency closure.",
+                           info.transitive_missing
+                           + tuple(f"{name}: {path}" for name, path in info.transitive_incompatible)
+                           + info.transitive_unknown),
+        CompatibilityCheck("symbol_versions", version_status,
+                           "Required non-weak symbol-version names.", 
+                           tuple(f"{name}:{version}" for name, version in info.version_missing)
+                           + info.version_unknown
+                           + tuple(f"{name}:{version}" for name, version in info.transitive_version_missing)
+                           + info.transitive_version_unknown),
+    )
+
+
+def analyze_elf_strategy(
+    path: str | Path,
+    *,
+    host_architecture: str | None = None,
+    inspector: Callable[[str | Path], ElfInfo] = inspect_elf,
+    cpu_flags: set[str] | None = None,
+) -> StrategyReport:
+    """Build one structured preflight report from a single ELF inspection."""
+    info = inspector(path)
+    host = (host_architecture or platform.machine()).lower()
+    effective_flags = cpu_flags
+    if effective_flags is None and info.isa_level:
+        effective_flags = read_host_cpu_flags()
+    report = _analyze_elf_strategy(
+        path, host_architecture=host, inspector=lambda _: info, cpu_flags=effective_flags
+    )
+    checks = _elf_compatibility_checks(info, host, effective_flags)
+    return replace(report, checks=checks)
 
 
 def strategy_dict(report: StrategyReport) -> dict[str, object]:

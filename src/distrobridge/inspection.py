@@ -5,6 +5,7 @@ import re
 import shutil
 import struct
 import subprocess
+import time
 import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
@@ -18,6 +19,7 @@ MAX_ELF_NOTE_OUTPUT = 1024 * 1024
 MAX_ELF_DYNAMIC_OUTPUT = 1024 * 1024
 MAX_ELF_DEPENDENCY_DEPTH = 8
 MAX_ELF_DEPENDENCY_NODES = 256
+MAX_ELF_DEPENDENCY_SECONDS = 30
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,8 @@ class ElfInfo:
     transitive_incompatible: tuple[tuple[str, str], ...] = ()
     transitive_unknown: tuple[str, ...] = ()
     interpreter_status: str = "not-checked"
+    transitive_version_missing: tuple[tuple[str, str], ...] = ()
+    transitive_version_unknown: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -159,6 +163,8 @@ def inspect_elf(path: str | Path) -> ElfInfo:
     transitive_missing: list[str] = []
     transitive_incompatible: list[tuple[str, str]] = []
     transitive_unknown: list[str] = []
+    transitive_version_missing: list[tuple[str, str]] = []
+    transitive_version_unknown: list[str] = []
     version_checked = True
     isa_level: str | None = None
     isa_checked = False
@@ -275,7 +281,12 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                     (library_path, 1) for _, library_path in resolved
                 ]
                 visited: set[str] = set()
+                version_definitions_cache: dict[str, set[str] | None] = {}
+                dependency_deadline = time.monotonic() + MAX_ELF_DEPENDENCY_SECONDS
                 while queue:
+                    if time.monotonic() >= dependency_deadline:
+                        transitive_unknown.append("dependency graph inspection time limit reached")
+                        break
                     parent_path, depth = queue.pop(0)
                     try:
                         canonical_parent = str(Path(parent_path).resolve(strict=True))
@@ -294,7 +305,8 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                     try:
                         dynamic = subprocess.run(
                             [readelf, "-d", parent_path],
-                            capture_output=True, text=True, check=False, timeout=10,
+                            capture_output=True, text=True, check=False,
+                            timeout=max(1, min(10, dependency_deadline - time.monotonic())),
                         )
                     except (subprocess.TimeoutExpired, OSError):
                         transitive_unknown.append(parent_path)
@@ -312,6 +324,26 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                     runpath_match_nested = re.search(
                         r"\(RUNPATH\).*?Library runpath: \[([^\]]*)\]", dynamic.stdout
                     )
+                    if (nested_needed):
+                        try:
+                            requirement_result = subprocess.run(
+                                [readelf, "--version-info", parent_path],
+                                capture_output=True, text=True, check=False,
+                                timeout=max(1, min(10, dependency_deadline - time.monotonic())),
+                            )
+                        except (subprocess.TimeoutExpired, OSError):
+                            requirement_result = None
+                        if (requirement_result is None or requirement_result.returncode != 0
+                                or len(requirement_result.stdout) + len(requirement_result.stderr) > MAX_ELF_VERSION_OUTPUT):
+                            transitive_version_unknown.append(parent_path)
+                            nested_requirements = {}
+                        else:
+                            nested_requirements = parse_elf_version_requirements(requirement_result.stdout)
+                            if len(nested_requirements) > MAX_VERSIONED_LIBRARIES:
+                                transitive_version_unknown.append(parent_path)
+                                nested_requirements = {}
+                    else:
+                        nested_requirements = {}
                     unresolved_token = False
                     def nested_dirs(match, parent=parent_path):
                         nonlocal unresolved_token
@@ -350,6 +382,32 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                             wrong_arch.append(candidate)
                         if selected:
                             transitive_resolved.append((parent_path, dependency, selected))
+                            required_versions = nested_requirements.get(dependency, ())
+                            if required_versions:
+                                if selected not in version_definitions_cache:
+                                    try:
+                                        definition_result = subprocess.run(
+                                            [readelf, "--version-info", selected],
+                                            capture_output=True, text=True, check=False,
+                                            timeout=max(1, min(10, dependency_deadline - time.monotonic())),
+                                        )
+                                    except (subprocess.TimeoutExpired, OSError):
+                                        definition_result = None
+                                    if (definition_result is None or definition_result.returncode != 0
+                                            or len(definition_result.stdout) + len(definition_result.stderr) > MAX_ELF_VERSION_OUTPUT):
+                                        version_definitions_cache[selected] = None
+                                    else:
+                                        version_definitions_cache[selected] = parse_elf_version_definitions(
+                                            definition_result.stdout
+                                        )
+                                definitions = version_definitions_cache[selected]
+                                if definitions is None or not definitions:
+                                    transitive_version_unknown.append(selected)
+                                else:
+                                    transitive_version_missing.extend(
+                                        (dependency, version) for version in required_versions
+                                        if version not in definitions
+                                    )
                             queue.append((selected, depth + 1))
                         elif wrong_arch:
                             transitive_incompatible.extend((dependency, item) for item in wrong_arch)
@@ -433,7 +491,8 @@ def inspect_elf(path: str | Path) -> ElfInfo:
         tuple(version_missing), tuple(version_unknown), version_checked, isa_level, isa_checked,
         tuple(transitive_resolved), tuple(dict.fromkeys(transitive_missing)),
         tuple(transitive_incompatible), tuple(dict.fromkeys(transitive_unknown)),
-        interpreter_status,
+        interpreter_status, tuple(transitive_version_missing),
+        tuple(dict.fromkeys(transitive_version_unknown)),
     )
 
 
