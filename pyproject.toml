@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "distrobridge"
+version = "0.1.0"
+description = "An intelligent cross-distribution Linux application compatibility manager"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "DistroBridge contributors" }]
+dependencies = ["typer>=0.12,<1.0", "rich>=13.7,<15.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[project.scripts]
+distrobridge = "distrobridge.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/distrobridge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
