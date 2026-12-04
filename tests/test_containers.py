@@ -239,3 +239,71 @@ def test_session_forwarding_rejects_rootless_docker(tmp_path, monkeypatch):
     with pytest.raises(PermissionError, match="rootless Podman"):
         create_environment(engine, "desktop", approved=True, wayland=True)
     assert called is False
+
+
+def test_forwarded_session_validates_owner_and_mounted_socket_inode(tmp_path, monkeypatch):
+    import os
+    import socket
+
+    from distrobridge.session import HostSession
+
+    socket_path = tmp_path / "wayland-0"
+    handle = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    handle.bind(str(socket_path))
+    session = HostSession(
+        os.getuid(), os.getgid(), tmp_path, "wayland-0", socket_path, None,
+    )
+    monkeypatch.setattr("distrobridge.containers.discover_host_session", lambda **kwargs: session)
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    metadata = {
+        "wayland": "true",
+        "pipewire": "false",
+        "uid": str(os.getuid()),
+        "gid": str(os.getgid()),
+        "runtime_dir": str(tmp_path),
+        "wayland_display": "wayland-0",
+    }
+
+    def matching_socket(engine_arg, *args, timeout=60):
+        return subprocess.CompletedProcess(args, 0, str(socket_path.stat().st_ino), "")
+
+    monkeypatch.setattr("distrobridge.containers._container", matching_socket)
+    try:
+        uid, gid, runtime_target, mounts = _validate_forwarded_session(
+            engine, "distrobridge-test", metadata,
+        )
+        assert (uid, gid) == (os.getuid(), os.getgid())
+        assert runtime_target == f"/run/user/{os.getuid()}"
+        assert mounts == [(socket_path, f"{runtime_target}/wayland-0")]
+    finally:
+        handle.close()
+
+
+def test_forwarded_session_fails_closed_for_stale_socket(tmp_path, monkeypatch):
+    import os
+    import socket
+
+    from distrobridge.session import HostSession
+
+    socket_path = tmp_path / "wayland-0"
+    handle = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    handle.bind(str(socket_path))
+    session = HostSession(
+        os.getuid(), os.getgid(), tmp_path, "wayland-0", socket_path, None,
+    )
+    monkeypatch.setattr("distrobridge.containers.discover_host_session", lambda **kwargs: session)
+    monkeypatch.setattr(
+        "distrobridge.containers._container",
+        lambda engine_arg, *args, timeout=60: subprocess.CompletedProcess(args, 0, "0", ""),
+    )
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    metadata = {
+        "wayland": "true", "pipewire": "false",
+        "uid": str(os.getuid()), "gid": str(os.getgid()),
+        "runtime_dir": str(tmp_path), "wayland_display": "wayland-0",
+    }
+    try:
+        with pytest.raises(RuntimeError, match="stale or unavailable"):
+            _validate_forwarded_session(engine, "distrobridge-test", metadata)
+    finally:
+        handle.close()
