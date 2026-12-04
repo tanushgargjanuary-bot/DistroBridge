@@ -2,9 +2,25 @@
 
 All notable changes to DistroBridge are documented here.
 
+## [0.9.0] - 2026-12-04
+
+### Added
+- Bounded, read-only RPM metadata inspection including dependencies, provides, conflicts and validated file paths.
+- Rootless Podman Fedora 45 environments with DNF-based RPM installation and unprivileged application execution.
+- Real Fedora container CI smoke test that builds a local RPM, inspects it on the host, installs it through DNF and executes its application.
+- Environment family ownership labels and safeguards against cross-backend operations.
+- Explicit `--real-fedora` maintainer acceptance mode.
+
+### Limitations
+- Fedora GUI/audio forwarding and unified application registry integration are not yet supported.
+- Real Fedora host acceptance and arbitrary third-party RPM package acceptance remain pending.
+
 ## [0.8.0] - 2026-12-04
 
 ### Added
+- Bounded, read-only RPM metadata inspection with dependency, provides and conflict metadata.
+- Rootless Podman Fedora 45 environments with DNF-based RPM installation and unprivileged application execution.
+- Automated real Fedora container CI smoke test that installs and executes the `hello` package.
 - An explicit --real-desktop acceptance mode that connects disposable Debian clients to the active Wayland compositor and PipeWire server.
 - Explicit, opt-in Wayland and PipeWire Unix-socket forwarding for rootless Podman environments.
 - Host session/socket validation, private container runtime directories, mapped unprivileged UID execution, and stale-socket detection.

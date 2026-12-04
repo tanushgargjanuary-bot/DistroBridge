@@ -40,3 +40,15 @@ def test_missing_file() -> None:
 def test_directory_rejected(tmp_path: Path) -> None:
     with pytest.raises(IsADirectoryError):
         detect_file(tmp_path)
+
+
+def test_detect_rpm(tmp_path: Path) -> None:
+    package = tmp_path / "sample.rpm"
+    package.write_bytes(b"\xed\xab\xee\xdb" + b"0" * 60)
+    assert detect_file(package).format == "rpm"
+
+
+def test_reject_invalid_rpm_signature(tmp_path: Path) -> None:
+    package = tmp_path / "broken.rpm"
+    package.write_bytes(b"not an RPM")
+    assert detect_file(package).format == "unknown"

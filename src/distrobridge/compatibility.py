@@ -63,3 +63,38 @@ def analyze_debian_package(
 
 def report_dict(report: CompatibilityReport) -> dict[str, object]:
     return asdict(report)
+
+
+
+def analyze_rpm_architecture(package, host_architecture: str | None = None) -> dict[str, object]:
+    """Conservatively report RPM architecture compatibility without claiming ABI compatibility."""
+    host = (host_architecture or platform.machine()).lower()
+    aliases = {
+        "x86_64": {"x86_64", "amd64"},
+        "amd64": {"x86_64", "amd64"},
+        "aarch64": {"aarch64", "arm64"},
+        "arm64": {"aarch64", "arm64"},
+        "i686": {"i686", "i386"},
+        "i386": {"i686", "i386"},
+    }
+    compatible = package.architecture.lower() in {"noarch", "all"} or (
+        package.architecture.lower() in aliases.get(host, {host})
+    )
+    return {
+        "package": package.name,
+        "package_architecture": package.architecture,
+        "host_architecture": host,
+        "architecture_compatible": compatible,
+        "recommended_backend": "fedora-container" if compatible else "unsupported",
+        "reasons": (
+            ["Package architecture is compatible with the host CPU architecture."]
+            if compatible else
+            [f"Package architecture {package.architecture} does not match host architecture {host}."]
+        ),
+        "limitations": [
+            "CPU architecture matching does not prove glibc, symbol-version, kernel, driver or ABI compatibility.",
+            "RPM dependencies are resolved by DNF inside the Fedora environment.",
+            "Kernel modules, host drivers and privileged services are not made portable by a container.",
+            "Fedora RPM installation is supported only through rootless Podman in this release.",
+        ],
+    }

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "distrobridge"
-version = "0.8.0"
+version = "0.9.0"
 description = "An intelligent cross-distribution Linux application compatibility manager"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -16,6 +16,12 @@ class BackendSelection:
 
 def select_backend(path: str | Path) -> BackendSelection:
     detection = detect_file(path)
+    if detection.format == "rpm":
+        return BackendSelection(
+            "fedora-container",
+            "An RPM package must be installed inside an isolated Fedora userspace.",
+            True,
+        )
     if detection.format == "deb":
         return BackendSelection(
             "debian-container",

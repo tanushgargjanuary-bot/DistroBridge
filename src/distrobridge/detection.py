@@ -24,6 +24,11 @@ def detect_file(path: str | Path) -> Detection:
     with target.open("rb") as stream:
         header = stream.read(64)
 
+    if suffix == ".rpm":
+        valid = header.startswith(b"\xed\xab\xee\xdb")
+        details = "RPM package" if valid else "Invalid RPM signature"
+        return Detection("rpm" if valid else "unknown", "high" if valid else "low", details)
+
     if suffix == ".deb":
         valid = header.startswith(b"!<arch>\n")
         details = (
@@ -36,11 +41,6 @@ def detect_file(path: str | Path) -> Detection:
         valid = zipfile.is_zipfile(target)
         details = "Java ZIP archive" if valid else "Invalid JAR/ZIP archive"
         return Detection("jar" if valid else "unknown", "high" if valid else "low", details)
-
-    if suffix == ".rpm":
-        valid = header.startswith(b"\xed\xab\xee\xdb")
-        details = "RPM package" if valid else "Invalid RPM signature"
-        return Detection("rpm" if valid else "unknown", "high" if valid else "low", details)
 
     if suffix == ".appimage":
         valid_elf = header.startswith(b"\x7fELF")
