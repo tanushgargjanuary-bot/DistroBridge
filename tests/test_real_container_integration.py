@@ -6,10 +6,10 @@ import uuid
 import pytest
 
 from distrobridge.containers import (
+    _container,
     create_environment,
     detect_container_engine,
     remove_environment,
-    _container,
 )
 
 
