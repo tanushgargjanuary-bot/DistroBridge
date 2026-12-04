@@ -17,7 +17,7 @@ class JavaRuntime:
 
 
 def parse_java_version(output: str) -> tuple[str | None, int | None]:
-    match = re.search(r'version "([^"]+)"', output) or re.search(r"openjdk\s+([0-9][^\s]*)", output, re.I)
+    match = re.search(r'version "([^"]+)"', output) or re.search(r"openjdk\s+([0-9][^\s]*)", output, re.IGNORECASE)
     if not match:
         return None, None
     version = match.group(1)
