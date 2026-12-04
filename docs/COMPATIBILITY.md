@@ -14,6 +14,7 @@ This document separates implemented code paths from environments that have actua
 | RPM metadata inspection | Bounded parser tests for headers, dependency arrays and malformed inputs | No arbitrary-package acceptance claim | CI-covered |
 | Fedora rootless container lifecycle | Dedicated Ubuntu CI Podman test builds a local RPM, inspects it, installs it through DNF and executes its app | Manual host acceptance pending | CI-covered; host-pending |
 | Fedora registry and desktop launch | Real Fedora CI registers an installed RPM app, creates its desktop entry, executes the generated launcher and removes only owned assets | Manual desktop session acceptance pending | CI-covered; host-pending |
+| Fedora Wayland/PipeWire socket mounts | Real rootless Podman Fedora CI mounts dummy sockets, checks inode identity and mapped ownership | Real Fedora compositor/audio protocol test pending | Mount CI-covered; protocol host-pending |
 | Fedora RPM installation | DNF package installation tested in real Fedora container; local RPM copy/install covered by unit mocks | Arbitrary third-party RPM acceptance pending | Partial |
 | Rootless Debian container lifecycle | Dedicated Ubuntu CI job passed with rootless Podman | Manual target-host acceptance still pending | CI-covered; host-pending |
 | Debian/Ubuntu host | Ubuntu CI runner with rootless Podman lifecycle and socket-mount tests | Manual acceptance not recorded | CI-covered; manual host-pending |
@@ -31,13 +32,13 @@ On each target host:
 2. Run ./scripts/acceptance.sh.
 3. Run ./scripts/acceptance.sh --real-container on a host with rootless Podman or Docker. This may download debian:stable-slim and creates/removes temporary test containers.
 4. Run ./scripts/acceptance.sh --real-fedora on a host with rootless Podman. This downloads Fedora 45, installs `hello` with DNF, executes it as an unprivileged user and removes the container.
-5. On an active Wayland + PipeWire desktop with rootless Podman and network access, run ./scripts/acceptance.sh --real-desktop. This installs Wayland/PipeWire client utilities in a disposable Debian container and tests real protocol connections.
+5. On an active Wayland + PipeWire desktop with rootless Podman and network access, run ./scripts/acceptance.sh --real-desktop for Debian and ./scripts/acceptance.sh --real-fedora-desktop for Fedora. These install client utilities in disposable containers and test real protocol connections.
 6. Record distribution name/version, kernel, Python version, container engine/version, and exact pass/fail output below.
 7. Repeat after a clean install and after upgrading an existing user installation.
 
 ## Host result log
 
-Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman Debian lifecycle and dummy Wayland/PipeWire socket-mount tests. These tests validate mount and UID behavior, not an actual compositor or audio stream. No manually verified Arch/Omarchy or Debian/Ubuntu host results are currently recorded. The real desktop protocol harness is available but has not yet been run on a maintainer host.
+Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman Debian lifecycle and dummy Wayland/PipeWire socket-mount tests for both Debian and Fedora environments. These tests validate mount and UID behavior, not an actual compositor or audio stream. No manually verified Arch/Omarchy or Debian/Ubuntu host results are currently recorded. The real desktop protocol harness is available but has not yet been run on a maintainer host.
 
 | Host | Distribution/version | Kernel | Engine/version | Acceptance result | Date |
 |---|---|---|---|---|---|
@@ -51,4 +52,4 @@ Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman
 - Containers share the host kernel and are not a complete security boundary.
 - Native ELF checks do not prove symbol-version compatibility, runtime dlopen behavior, or every environment-dependent library requirement.
 - Package-name mappings are candidates, not ABI proof.
-- Wayland and PipeWire forwarding require rootless Podman and explicit environment-creation flags. A real-host GUI/audio smoke test is still required before v1.0. X11, PulseAudio, DBus, portals, clipboard and GPU acceleration are unsupported.
+- Wayland and PipeWire forwarding require rootless Podman and explicit environment-creation flags for Debian and Fedora. Real-host GUI/audio smoke tests are still required before v1.0. X11, PulseAudio, DBus, portals, clipboard and GPU acceleration are unsupported.
