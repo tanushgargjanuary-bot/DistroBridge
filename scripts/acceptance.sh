@@ -67,6 +67,7 @@ elif [ "$REAL_DESKTOP" -eq 1 ]; then
   printf '%s\n' "== Explicit real Wayland/PipeWire protocol test =="
   printf '%s\n' "A temporary Debian container will connect to the active desktop/audio services and install client utilities."
   DISTROBRIDGE_REAL_CONTAINER_TESTS=1 DISTROBRIDGE_REAL_DESKTOP_TESTS=1 python3 -m pytest -q tests/test_real_container_integration.py
+  DISTROBRIDGE_REAL_FEDORA_DESKTOP_TESTS=1 python3 -m pytest -q tests/test_real_fedora_desktop.py
 elif [ "$REAL_CONTAINER" -eq 1 ]; then
   printf '%s\n' "== Explicit real rootless-container test =="
   DISTROBRIDGE_REAL_CONTAINER_TESTS=1 python3 -m pytest -q tests/test_real_container_integration.py
