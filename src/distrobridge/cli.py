@@ -138,7 +138,8 @@ def _parser() -> argparse.ArgumentParser:
     app_register.add_argument("--name", required=True)
     app_register.add_argument("--backend", choices=("native", "container"), default="native")
     app_register.add_argument("--path", help="Native ELF, AppImage or JAR artifact")
-    app_register.add_argument("--environment", help="Existing DistroBridge Debian environment")
+    app_register.add_argument("--environment", help="Existing DistroBridge Debian or Fedora environment")
+    app_register.add_argument("--family", choices=("debian", "fedora"), help="Assert the detected environment family")
     app_register.add_argument("--executable", help="Executable path inside the container")
     app_register.add_argument("--arg", dest="app_args", action="append", default=[])
     app_register.add_argument("--working-directory")
@@ -354,6 +355,8 @@ def main(argv: list[str] | None = None) -> int:
                 if not _approve(message, args.yes):
                     return 1
                 if args.backend == "native":
+                    if args.family is not None:
+                        raise ValueError("--family applies only to container applications")
                     if not args.path:
                         raise ValueError("Native registration requires --path")
                     app = register_native(
@@ -372,6 +375,7 @@ def main(argv: list[str] | None = None) -> int:
                         working_directory=args.working_directory,
                         icon_path=args.icon,
                         terminal=args.terminal,
+                        environment_family=args.family,
                     )
                 print(json.dumps(asdict(app), indent=2))
             elif args.apps_action == "launch":
