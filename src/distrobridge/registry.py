@@ -26,6 +26,7 @@ class Application:
     icon_path: str | None = None
     desktop_entry: str | None = None
     installed: bool = True
+    terminal: bool = False
     metadata: dict[str, str] | None = None
 
 
@@ -69,8 +70,9 @@ def _validate_record(raw: Any) -> Application:
     ):
         raise ValueError("Application metadata must contain string keys and values")
     installed = raw.get("installed", True)
-    if not isinstance(installed, bool):
-        raise ValueError("Application installed field must be boolean")
+    terminal = raw.get("terminal", False)
+    if not isinstance(installed, bool) or not isinstance(terminal, bool):
+        raise ValueError("Application installed and terminal fields must be boolean")
 
     if backend == "native" and not raw.get("artifact_path"):
         raise ValueError("Native applications require artifact_path")
@@ -86,6 +88,7 @@ def _validate_record(raw: Any) -> Application:
         icon_path=raw.get("icon_path"),
         desktop_entry=raw.get("desktop_entry"),
         installed=installed,
+        terminal=terminal,
         metadata=dict(metadata),
     )
 
