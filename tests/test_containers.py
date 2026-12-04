@@ -201,7 +201,7 @@ def test_create_environment_can_opt_in_to_individual_wayland_and_pipewire_socket
                 "runtime_dir": str(runtime),
                 "wayland_display": "wayland-0",
             }
-            for key, value in labels.items():
+            for key, value in sorted(labels.items(), key=lambda item: -len(item[0])):
                 if f"io.distrobridge.session.{key}" in template:
                     return subprocess.CompletedProcess(command, 0, value, "")
             return subprocess.CompletedProcess(command, 1, "", "not found")
