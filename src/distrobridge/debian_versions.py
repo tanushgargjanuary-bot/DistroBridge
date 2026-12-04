@@ -58,6 +58,13 @@ def _verrevcmp(left: str, right: str) -> int:
 def compare_debian_versions(left: str, right: str) -> int:
     """Return -1, 0 or 1 according to Debian Policy version ordering."""
     def parse(value: str) -> tuple[int, str, str]:
+        if ":" in value:
+            epoch_text, separator, remainder = value.partition(":")
+            if (
+                not separator or not epoch_text.isdigit() or not remainder
+                or not remainder[0].isdigit() or ":" in remainder
+            ):
+                raise ValueError(f"Invalid Debian version: {value!r}")
         match = _VERSION_RE.fullmatch(value)
         if not match:
             raise ValueError(f"Invalid Debian version: {value!r}")
