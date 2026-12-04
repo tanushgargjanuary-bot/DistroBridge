@@ -23,6 +23,18 @@ from distrobridge.registry import (
 )
 
 
+def _resolve_icon_source(icon_path: str | None) -> str | None:
+    if icon_path is None:
+        return None
+    source = Path(icon_path).expanduser()
+    if source.is_symlink():
+        raise ValueError("Icon source must not be a symbolic link")
+    resolved = source.resolve(strict=True)
+    if not resolved.is_file() or resolved.suffix.lower() not in {".png", ".svg"}:
+        raise ValueError("Icon source must be a regular PNG or SVG file")
+    return str(resolved)
+
+
 def register_native(
     app_id: str,
     name: str,
@@ -51,7 +63,7 @@ def register_native(
         artifact_path=str(artifact),
         arguments=tuple(arguments),
         working_directory=working_directory,
-        icon_source=icon_path,
+        icon_source=_resolve_icon_source(icon_path),
         terminal=terminal,
     )
     register_application(app)
