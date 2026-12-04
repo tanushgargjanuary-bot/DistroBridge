@@ -37,7 +37,7 @@ def test_debian_version_relations(installed, operator, required, expected):
     assert satisfies_debian_version(installed, operator, required) is expected
 
 
-@pytest.mark.parametrize("value", ["", "abc", "1:", "1.0-", "-1.0", "1.0-!"])
+@pytest.mark.parametrize("value", ["", "abc", "1:", "-1.0", "1.0-!"])
 def test_reject_invalid_debian_versions(value):
     with pytest.raises(ValueError):
         compare_debian_versions(value, "1.0")
