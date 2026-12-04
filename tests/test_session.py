@@ -74,7 +74,8 @@ def test_rejects_non_socket_and_wrong_display_name(tmp_path, monkeypatch):
 def test_rejects_socket_owned_by_another_uid(tmp_path, monkeypatch):
     runtime = _runtime(tmp_path, monkeypatch)
     handle = _socket(runtime / "pipewire-0")
-    monkeypatch.setattr("distrobridge.session.os.getuid", lambda: os.getuid() + 1)
+    actual_uid = os.getuid()
+    monkeypatch.setattr("distrobridge.session.os.getuid", lambda: actual_uid + 1)
     try:
         with pytest.raises(PermissionError, match="not owned"):
             discover_host_session(wayland=False, pipewire=True)
