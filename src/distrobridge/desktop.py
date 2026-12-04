@@ -25,7 +25,7 @@ def _managed_dirs() -> tuple[Path, Path, Path]:
 
 
 def _atomic_write(path: Path, content: str, mode: int) -> None:
-    if path.exists() and path.is_symlink():
+    if path.is_symlink():
         raise ValueError(f"Refusing to replace symlink: {path}")
     fd, temporary = tempfile.mkstemp(prefix=f".{path.name}-", dir=path.parent)
     try:
@@ -98,7 +98,7 @@ def _copy_icon(source: str | None, destination: Path) -> str | None:
     target = destination.with_suffix(resolved.suffix.lower())
     if target.exists() and target.resolve() == resolved:
         return str(target)
-    if target.exists() and target.is_symlink():
+    if target.is_symlink():
         raise ValueError(f"Refusing to replace symlinked icon: {target}")
     fd, temporary = tempfile.mkstemp(prefix=f".{target.name}-", dir=target.parent)
     try:
@@ -125,11 +125,17 @@ def install_desktop_entry(
     applications, icons, launchers = _managed_dirs()
     desktop_path = applications / f"{app.app_id}.desktop"
     wrapper_path = launchers / app.app_id
+    if desktop_path.is_symlink():
+        raise ValueError(f"Refusing to overwrite symlinked desktop entry: {desktop_path}")
     if desktop_path.exists():
-        if desktop_path.is_symlink() or "X-DistroBridge-Managed=true" not in desktop_path.read_text(encoding="utf-8"):
+        existing_entry = desktop_path.read_text(encoding="utf-8")
+        if "X-DistroBridge-Managed=true" not in existing_entry or f"X-DistroBridge-Id={app.app_id}" not in existing_entry:
             raise FileExistsError(f"Refusing to overwrite an unrelated desktop entry: {desktop_path}")
+    if wrapper_path.is_symlink():
+        raise ValueError(f"Refusing to overwrite symlinked launcher: {wrapper_path}")
     if wrapper_path.exists():
-        if wrapper_path.is_symlink() or "# X-DistroBridge-Managed=true" not in wrapper_path.read_text(encoding="utf-8"):
+        existing_wrapper = wrapper_path.read_text(encoding="utf-8")
+        if "# X-DistroBridge-Managed=true" not in existing_wrapper or f"# X-DistroBridge-Id={app.app_id}" not in existing_wrapper:
             raise FileExistsError(f"Refusing to overwrite an unrelated launcher: {wrapper_path}")
 
     python_executable = str(Path(launcher_python or sys.executable).resolve(strict=True))
@@ -137,12 +143,13 @@ def install_desktop_entry(
     wrapper = (
         "#!/bin/sh\n"
         "# X-DistroBridge-Managed=true\n"
+        f"# X-DistroBridge-Id={app.app_id}\n"
         f"export PYTHONPATH={shlex.quote(module_root)}${{PYTHONPATH:+\":$PYTHONPATH\"}}\n"
         f"exec {shlex.quote(python_executable)} -m distrobridge apps launch "
         f"{shlex.quote(app.app_id)} \"$@\"\n"
     )
-    _atomic_write(wrapper_path, wrapper, 0o755)
     icon_path = _copy_icon(icon_source, icons / app.app_id)
+    _atomic_write(wrapper_path, wrapper, 0o755)
     fields = [
         "[Desktop Entry]",
         "Type=Application",
@@ -163,12 +170,18 @@ def remove_desktop_entry(app: Application) -> None:
     applications, icons, launchers = _managed_dirs()
     desktop_path = applications / f"{app.app_id}.desktop"
     wrapper_path = launchers / app.app_id
+    if desktop_path.is_symlink():
+        raise PermissionError(f"Refusing to remove a symlinked desktop entry: {desktop_path}")
     if desktop_path.exists():
-        if desktop_path.is_symlink() or "X-DistroBridge-Managed=true" not in desktop_path.read_text(encoding="utf-8"):
+        existing_entry = desktop_path.read_text(encoding="utf-8")
+        if "X-DistroBridge-Managed=true" not in existing_entry or f"X-DistroBridge-Id={app.app_id}" not in existing_entry:
             raise PermissionError(f"Refusing to remove a desktop entry not owned by DistroBridge: {desktop_path}")
         desktop_path.unlink()
+    if wrapper_path.is_symlink():
+        raise PermissionError(f"Refusing to remove a symlinked launcher: {wrapper_path}")
     if wrapper_path.exists():
-        if wrapper_path.is_symlink() or "# X-DistroBridge-Managed=true" not in wrapper_path.read_text(encoding="utf-8"):
+        existing_wrapper = wrapper_path.read_text(encoding="utf-8")
+        if "# X-DistroBridge-Managed=true" not in existing_wrapper or f"# X-DistroBridge-Id={app.app_id}" not in existing_wrapper:
             raise PermissionError(f"Refusing to remove a launcher not owned by DistroBridge: {wrapper_path}")
         wrapper_path.unlink()
     if app.icon_path:
