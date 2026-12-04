@@ -30,9 +30,10 @@ On each target host:
 1. Install DistroBridge development dependencies from the repository instructions.
 2. Run ./scripts/acceptance.sh.
 3. Run ./scripts/acceptance.sh --real-container on a host with rootless Podman or Docker. This may download debian:stable-slim and creates/removes temporary test containers.
-4. On an active Wayland + PipeWire desktop with rootless Podman and network access, run ./scripts/acceptance.sh --real-desktop. This installs Wayland/PipeWire client utilities in a disposable Debian container and tests real protocol connections.
-5. Record distribution name/version, kernel, Python version, container engine/version, and exact pass/fail output below.
-6. Repeat after a clean install and after upgrading an existing user installation.
+4. Run ./scripts/acceptance.sh --real-fedora on a host with rootless Podman. This downloads Fedora 45, installs `hello` with DNF, executes it as an unprivileged user and removes the container.
+5. On an active Wayland + PipeWire desktop with rootless Podman and network access, run ./scripts/acceptance.sh --real-desktop. This installs Wayland/PipeWire client utilities in a disposable Debian container and tests real protocol connections.
+6. Record distribution name/version, kernel, Python version, container engine/version, and exact pass/fail output below.
+7. Repeat after a clean install and after upgrading an existing user installation.
 
 ## Host result log
 
