@@ -51,7 +51,7 @@ def register_native(
         artifact_path=str(artifact),
         arguments=tuple(arguments),
         working_directory=working_directory,
-        icon_path=icon_path,
+        icon_source=icon_path,
         terminal=terminal,
     )
     register_application(app)
@@ -125,7 +125,7 @@ def launch_application(app_id: str, arguments: Sequence[str] = ()) -> int:
 def install_app_desktop(app_id: str, icon_source: str | None = None) -> Application:
     app = get_application(app_id)
     desktop_path, icon_path = install_desktop_entry(
-        app, icon_source=icon_source or app.icon_path
+        app, icon_source=icon_source or app.icon_source or app.icon_path
     )
     updated = replace(app, desktop_entry=desktop_path, icon_path=icon_path)
     applications = load_registry()
