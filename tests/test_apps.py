@@ -28,7 +28,7 @@ def test_native_launch_preserves_argument_boundaries_and_cwd(monkeypatch):
 def test_container_launch_uses_rootless_backend_and_workdir(monkeypatch):
     app = Application(
         "demo", "Demo", "container", environment="debian-stable",
-        executable="/usr/bin/demo", arguments=("saved",), working_directory="/home/demo",
+        executable="/usr/bin/demo", arguments=("saved",), working_directory="/home/demo", terminal=True,
     )
     engine = object()
     monkeypatch.setattr(apps, "get_application", lambda _: app)
@@ -44,6 +44,7 @@ def test_container_launch_uses_rootless_backend_and_workdir(monkeypatch):
     assert captured["executable"] == "/usr/bin/demo"
     assert captured["arguments"] == ("saved", "extra")
     assert captured["kwargs"]["working_directory"] == "/home/demo"
+    assert captured["kwargs"]["interactive"] is True
 
 
 def test_unavailable_application_does_not_launch(monkeypatch):
