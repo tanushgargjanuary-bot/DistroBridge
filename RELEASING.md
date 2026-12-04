@@ -14,8 +14,9 @@
 - [ ] SHA-256 checksums are generated.
 - [ ] README commands and supported-platform claims match tested behavior.
 - [ ] Known limitations and security boundaries are published.
-- [ ] Rootless Podman smoke test passes on a real Linux host.
-- [ ] At least one Arch-based host and one Debian/Ubuntu host are tested manually.
+- [ ] ./scripts/acceptance.sh passes on each release-candidate host.
+- [ ] ./scripts/acceptance.sh --real-container passes on a real Linux host with rootless Podman or Docker.
+- [ ] At least one Arch-based host and one Debian/Ubuntu host are tested manually; record exact distro, version, kernel, engine and results in docs/COMPATIBILITY.md.
 - [ ] No unresolved critical/high-severity security issues.
 - [ ] Release notes describe breaking changes and migration steps.
 
