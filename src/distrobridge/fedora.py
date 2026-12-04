@@ -15,7 +15,7 @@ from distrobridge.containers import (
     environment_container_name,
 )
 
-DEFAULT_FEDORA_IMAGE = "quay.io/fedora/fedora:42"
+DEFAULT_FEDORA_IMAGE = "quay.io/fedora/fedora:45"
 
 
 def _assert_fedora(engine: ContainerEngine, container_name: str) -> None:
