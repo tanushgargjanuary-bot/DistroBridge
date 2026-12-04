@@ -107,7 +107,7 @@ def test_elf_native_requires_complete_readelf_evidence(tmp_path):
 
 def test_elf_missing_library_recommends_conditional_container():
     info = ElfInfo(
-        64, "little", "x86_64", "/lib64/ld-linux-x86-64.so.2",
+        64, "little", "x86_64", None,
         ("libmissing.so",), False, True, "ET_DYN", ("libmissing.so",), (),
     )
     report = analyze_elf_strategy(
