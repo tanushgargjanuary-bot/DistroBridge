@@ -111,7 +111,7 @@ Remove a desktop entry or registration. The application artifact and container a
 ./bin/distrobridge apps remove example-app
 ~~~
 
-The registry is stored at `$XDG_DATA_HOME/distrobridge/apps.json` (default `~/.local/share/distrobridge/apps.json`). Desktop entries are written to `$XDG_DATA_HOME/applications`; DistroBridge-owned icons and launcher wrappers live under `$XDG_DATA_HOME/distrobridge`. Mutating desktop/removal commands request approval; `--yes` explicitly approves.
+The registry is stored at `$XDG_DATA_HOME/distrobridge/apps.json` (default `~/.local/share/distrobridge/apps.json`). Desktop entries are written to `$XDG_DATA_HOME/applications`; DistroBridge-owned icons and launcher wrappers live under `$XDG_DATA_HOME/distrobridge`. Registration, desktop integration and removal request approval; `--yes` explicitly approves. Container terminal apps request an interactive host TTY; graphical display/audio forwarding remains unsupported.
 
 Remove an environment and all packages/files stored inside it:
 
