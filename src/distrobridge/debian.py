@@ -5,8 +5,14 @@ import bz2
 import gzip
 import io
 import lzma
+import os
 import re
+import selectors
+import shutil
+import subprocess
 import tarfile
+import tempfile
+import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -14,6 +20,8 @@ AR_MAGIC = b"!<arch>\n"
 MAX_CONTROL_ARCHIVE = 32 * 1024 * 1024
 MAX_CONTROL_FILE = 1024 * 1024
 MAX_CONTROL_MEMBERS = 10000
+ZSTD_TIMEOUT_SECONDS = 10
+ZSTD_CHUNK_SIZE = 65536
 
 
 @dataclass(frozen=True)
@@ -191,6 +199,52 @@ def _read_ar_members(path: Path) -> dict[str, bytes]:
     return members
 
 
+def _decompress_zstd(data: bytes) -> bytes:
+    """Decompress zstd metadata with strict time and expanded-size bounds."""
+    executable = shutil.which("zstd")
+    if not executable:
+        raise ValueError("zstd control archive requires the optional zstd executable")
+    with tempfile.TemporaryFile() as source:
+        source.write(data)
+        source.seek(0)
+        try:
+            process = subprocess.Popen(
+                [executable, "-q", "-d", "-c"], stdin=source,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            )
+        except OSError as exc:
+            raise ValueError(f"Cannot start zstd decompressor: {exc}") from exc
+        assert process.stdout is not None
+        output = bytearray()
+        deadline = time.monotonic() + ZSTD_TIMEOUT_SECONDS
+        selector = selectors.DefaultSelector()
+        selector.register(process.stdout, selectors.EVENT_READ)
+        try:
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not selector.select(remaining):
+                    raise ValueError("zstd control archive decompression timed out")
+                chunk = os.read(process.stdout.fileno(), ZSTD_CHUNK_SIZE)
+                if not chunk:
+                    break
+                output.extend(chunk)
+                if len(output) > MAX_CONTROL_ARCHIVE:
+                    raise ValueError("Expanded Debian control archive exceeds the inspection size limit")
+            try:
+                code = process.wait(timeout=max(0.0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired as exc:
+                raise ValueError("zstd control archive decompression timed out") from exc
+            if code != 0:
+                raise ValueError("Cannot decompress Debian zstd control archive")
+            return bytes(output)
+        finally:
+            selector.close()
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stdout.close()
+
+
 def _control_archive_bytes(name: str, data: bytes) -> bytes:
     try:
         source = io.BytesIO(data)
@@ -207,6 +261,8 @@ def _control_archive_bytes(name: str, data: bytes) -> bytes:
             expanded = reader.decompress(data, max_length=MAX_CONTROL_ARCHIVE + 1)
             if not reader.eof and len(expanded) <= MAX_CONTROL_ARCHIVE:
                 raise ValueError("Truncated or over-limit xz control archive")
+        elif name.endswith(".zst"):
+            expanded = _decompress_zstd(data)
         else:
             raise ValueError(f"Unsupported Debian control archive compression: {name}")
     except (OSError, EOFError, lzma.LZMAError) as exc:
