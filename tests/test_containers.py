@@ -77,3 +77,26 @@ def test_run_application_rejects_unsafe_working_directory():
             engine, "distrobridge-test", "/usr/bin/demo",
             working_directory="/home/../etc",
         )
+
+
+def test_interactive_container_application_uses_host_tty(monkeypatch):
+    captured = {}
+
+    def fake_container(engine, *args, timeout=60):
+        return subprocess.CompletedProcess(args, 0, "ID=debian\\n", "")
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        captured["kwargs"] = kwargs
+        return subprocess.CompletedProcess(command, 6)
+
+    monkeypatch.setattr("distrobridge.containers._container", fake_container)
+    monkeypatch.setattr("distrobridge.containers.subprocess.run", fake_run)
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    assert run_application(
+        engine, "distrobridge-test", "/usr/bin/demo", interactive=True
+    ) == 6
+    assert "--interactive" in captured["command"]
+    assert "--tty" in captured["command"]
+    assert captured["kwargs"]["timeout"] == 3600
+    assert "capture_output" not in captured["kwargs"]
