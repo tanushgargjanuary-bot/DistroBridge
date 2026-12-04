@@ -61,14 +61,14 @@ def diagnose_application(app: Application) -> list[Finding]:
             findings.append(_finding(
                 "DESKTOP_ENTRY_MISSING", "warning", subject,
                 "The registered DistroBridge desktop entry is missing.",
-                (str(entry),), repairable=True, safe=True, user=False,
+                (str(entry),), repairable=can_repair_desktop, safe=can_repair_desktop, user=not can_repair_desktop,
                 action="Recreate the DistroBridge-owned desktop entry.",
             ))
     elif app.installed:
         findings.append(_finding(
             "DESKTOP_ENTRY_NOT_INSTALLED", "info", subject,
             "No desktop entry is registered for this application.",
-            (), repairable=True, safe=True, user=False,
+            (), repairable=can_repair_desktop, safe=can_repair_desktop, user=not can_repair_desktop,
             action="Install a desktop entry if menu integration is wanted.",
         ))
 
