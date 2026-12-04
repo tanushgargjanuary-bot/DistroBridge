@@ -167,7 +167,12 @@ def remove_fedora_environment(
         raise PermissionError("Removing a Fedora environment requires explicit approval")
     _validate_fedora_engine(engine)
     container_name = environment_container_name(name)
-    _assert_fedora(engine, container_name)
+    family = _inspect(
+        engine, container_name,
+        '{{index .Config.Labels "io.distrobridge.family"}}',
+    )
+    if family != "fedora":
+        raise RuntimeError("Refusing to remove a container not marked as a DistroBridge Fedora environment")
     result = _container(engine, "rm", "--force", container_name, timeout=60)
     if result.returncode != 0:
         raise RuntimeError(result.stderr.strip() or "Could not remove Fedora environment")
