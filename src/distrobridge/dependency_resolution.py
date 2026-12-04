@@ -166,7 +166,10 @@ def _dependency_evidence(
             reason="Architecture qualifiers and build-profile restrictions are not evaluated in host context",
         )
 
-    candidates = DEBIAN_TO_HOST.get(dependency.package, ())
+    candidates = (
+        (dependency.package,) if package_manager == "dpkg-query"
+        else DEBIAN_TO_HOST.get(dependency.package, ())
+    )
     if not candidates:
         return DependencyEvidence(
             dependency.package, (), "unknown", reason="No maintained host-package mapping exists"
