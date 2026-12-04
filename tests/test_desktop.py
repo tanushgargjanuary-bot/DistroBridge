@@ -30,7 +30,7 @@ def test_desktop_entry_and_wrapper_are_created_safely(tmp_path, monkeypatch):
     entry = Path(desktop).read_text(encoding="utf-8")
     wrapper = data_home / "distrobridge" / "launchers" / app.app_id
     script = wrapper.read_text(encoding="utf-8")
-    assert "Name=Demo \\"App\\" %% Test" in entry
+    assert 'Name=Demo "App" % Test' in entry
     assert "Terminal=true" in entry
     assert "X-DistroBridge-Id=demo-app" in entry
     assert "apps launch demo-app" in script
