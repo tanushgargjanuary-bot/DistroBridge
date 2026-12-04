@@ -24,14 +24,10 @@ from distrobridge.rpm import inspect_rpm
     reason="Set DISTROBRIDGE_REAL_FEDORA_TESTS=1 to run real Fedora container tests",
 )
 def test_real_rootless_fedora_build_inspect_install_and_execute_rpm(monkeypatch):
-    xdg_home = tempfile.TemporaryDirectory(prefix="distrobridge-xdg-")
-    monkeypatch.setenv("XDG_DATA_HOME", xdg_home.name)
     engine = detect_container_engine()
     if engine is None:
-        xdg_home.cleanup()
         pytest.fail("Real Fedora testing requested but no rootless container engine is available")
     if engine.kind != "podman":
-        xdg_home.cleanup()
         pytest.skip("Fedora environments currently require rootless Podman")
 
     name = f"fedora-smoke-{uuid.uuid4().hex[:10]}"
@@ -122,4 +118,3 @@ def test_real_rootless_fedora_build_inspect_install_and_execute_rpm(monkeypatch)
     finally:
         if environment is not None:
             remove_fedora_environment(engine, name, approved=True)
-        xdg_home.cleanup()
