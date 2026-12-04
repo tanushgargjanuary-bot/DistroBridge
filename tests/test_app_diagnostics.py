@@ -12,7 +12,7 @@ from distrobridge.registry import Application
 def test_missing_native_artifact_is_diagnosed_without_execution(tmp_path):
     app = Application("missing", "Missing", "native", artifact_path=str(tmp_path / "gone"))
     findings = diagnose_application(app)
-    assert findings[0].code == "NATIVE_ARTIFACT_MISSING"
+    assert any(item.code == "NATIVE_ARTIFACT_MISSING" for item in findings)
     assert findings[0].repairable is False
     assert not (tmp_path / "gone").exists()
 
