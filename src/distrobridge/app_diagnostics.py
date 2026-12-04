@@ -9,6 +9,9 @@ from pathlib import Path
 from distrobridge.containers import (
     _container,
     _inspect,
+    _session_enabled,
+    _session_metadata,
+    _validate_forwarded_session,
     detect_container_engine,
     environment_container_name,
 )
@@ -228,6 +231,17 @@ def diagnose_application(app: Application) -> list[Finding]:
                     (container_name,), action="Do not launch through this environment; inspect or recreate it.",
                 ))
                 return findings
+            metadata = _session_metadata(engine, container_name)
+            if _session_enabled(metadata, "wayland") or _session_enabled(metadata, "pipewire"):
+                try:
+                    _validate_forwarded_session(engine, container_name, metadata)
+                except (RuntimeError, ValueError, PermissionError) as exc:
+                    findings.append(_finding(
+                        "CONTAINER_SESSION_STALE", "error", subject,
+                        str(exc), (container_name,),
+                        action="Recreate the environment from the active desktop session.",
+                    ))
+                    return findings
             executable = _container(
                 engine, "exec", container_name, "test", "-x", app.executable or "",
                 timeout=12,
