@@ -72,7 +72,9 @@ def _validate_record(raw: Any) -> Application:
         isinstance(item, str) and "\\x00" not in item for item in arguments
     ):
         raise ValueError("Application arguments must be strings without NUL bytes")
-    metadata = raw.get("metadata") or {}
+    metadata = raw.get("metadata", {})
+    if metadata is None:
+        metadata = {}
     if not isinstance(metadata, dict) or not all(
         isinstance(key, str) and isinstance(value, str) for key, value in metadata.items()
     ):
@@ -82,10 +84,28 @@ def _validate_record(raw: Any) -> Application:
     if not isinstance(installed, bool) or not isinstance(terminal, bool):
         raise TypeError("Application installed and terminal fields must be boolean")
 
-    if backend == "native" and not raw.get("artifact_path"):
-        raise ValueError("Native applications require artifact_path")
-    if backend == "container" and (not raw.get("environment") or not raw.get("executable")):
-        raise ValueError("Container applications require environment and executable")
+    if backend == "native":
+        if not raw.get("artifact_path"):
+            raise ValueError("Native applications require artifact_path")
+        if not Path(raw["artifact_path"]).is_absolute():
+            raise ValueError("Native artifact_path must be absolute")
+    else:
+        if not raw.get("environment") or not raw.get("executable"):
+            raise ValueError("Container applications require environment and executable")
+        executable = Path(raw["executable"])
+        if (
+            not executable.is_absolute()
+            or ".." in executable.parts
+            or not str(executable).startswith(("/usr/bin/", "/usr/games/", "/opt/"))
+        ):
+            raise ValueError("Container executable must be under an allowed absolute application directory")
+    if raw.get("working_directory") is not None:
+        working_directory = Path(raw["working_directory"])
+        if not working_directory.is_absolute() or (backend == "container" and ".." in working_directory.parts):
+            raise ValueError("Application working_directory must be a safe absolute path")
+    for field_name in ("icon_path", "icon_source", "desktop_entry"):
+        if raw.get(field_name) is not None and not Path(raw[field_name]).is_absolute():
+            raise ValueError(f"Application {field_name} must be an absolute path")
     return Application(
         app_id=app_id, name=name, backend=backend,
         artifact_path=raw.get("artifact_path"),
@@ -121,7 +141,11 @@ def load_registry(path: Path | None = None) -> dict[str, Application]:
     except OSError as exc:
         raise ValueError(f"Cannot read application registry {target}: {exc}") from exc
 
-    if not isinstance(payload, dict) or payload.get("schema_version") != SCHEMA_VERSION:
+    if (
+        not isinstance(payload, dict)
+        or type(payload.get("schema_version")) is not int
+        or payload.get("schema_version") != SCHEMA_VERSION
+    ):
         raise ValueError("Unsupported or malformed application registry schema")
     entries = payload.get("applications")
     if not isinstance(entries, dict):
