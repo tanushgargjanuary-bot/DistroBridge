@@ -127,3 +127,24 @@ def test_rpm_backend_selection_is_fedora(tmp_path: Path):
     path = tmp_path / "sample.rpm"
     _rpm(path)
     assert select_backend(path).backend == "fedora-container"
+
+
+def test_cli_inspects_rpm_metadata(tmp_path: Path, capsys):
+    import json
+
+    from distrobridge.cli import main
+
+    path = _rpm(tmp_path / "cli.rpm")
+    assert main(["inspect", str(path)]) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output["name"] == "demo"
+    assert output["architecture"] == "x86_64"
+
+
+def test_cli_exposes_fedora_commands():
+    from distrobridge.cli import _parser
+
+    args = _parser().parse_args(["fedora", "run", "--environment", "fedora-apps", "--command", "/usr/bin/demo"])
+    assert args.command == "fedora"
+    assert args.fedora_action == "run"
+    assert args.environment == "fedora-apps"
