@@ -91,3 +91,39 @@ def test_container_executable_path_traversal_rejected(tmp_path):
     )
     with pytest.raises(ValueError, match="allowed absolute"):
         register_application(app, tmp_path / "apps.json")
+
+
+def test_legacy_container_registry_record_defaults_to_debian(tmp_path):
+    path = tmp_path / "apps.json"
+    path.write_text(json.dumps({
+        "schema_version": 1,
+        "applications": {
+            "legacy": {
+                "app_id": "legacy",
+                "name": "Legacy",
+                "backend": "container",
+                "environment": "debian-stable",
+                "executable": "/usr/bin/demo",
+            }
+        },
+    }), encoding="utf-8")
+    assert load_registry(path)["legacy"].environment_family == "debian"
+
+
+@pytest.mark.parametrize("family", ["arch", "ubuntu", ""])
+def test_unsupported_container_environment_family_rejected(tmp_path, family):
+    app = Application(
+        "bad-family", "Bad Family", "container",
+        environment="demo", environment_family=family, executable="/usr/bin/demo",
+    )
+    with pytest.raises(ValueError, match="family"):
+        register_application(app, tmp_path / "apps.json")
+
+
+def test_native_application_cannot_declare_container_family(tmp_path):
+    app = Application(
+        "native-family", "Native", "native",
+        artifact_path="/tmp/demo", environment_family="fedora",
+    )
+    with pytest.raises(ValueError, match="Native applications"):
+        register_application(app, tmp_path / "apps.json")
