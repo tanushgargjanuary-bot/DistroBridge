@@ -118,9 +118,9 @@ def test_absolute_slash_needed_path_is_resolved_without_search_fallback(tmp_path
     for path in (app, library, fallback):
         _write_elf(path)
     output = (
-        " Type: DYN (Position-Independent Executable file)\\n"
-        f" 0x0000000000000001 (NEEDED) Shared library: [{library}]\\n"
-        f" 0x000000000000000f (RPATH) Library rpath: [{fallback.parent}]\\n"
+        " Type: DYN (Position-Independent Executable file)\n"
+        f" 0x0000000000000001 (NEEDED) Shared library: [{library}]\n"
+        f" 0x000000000000000f (RPATH) Library rpath: [{fallback.parent}]\n"
     )
     info = _inspect_with_readelf(monkeypatch, app, {"root": output})
     assert info.resolved == ((str(library), str(library)),)
@@ -133,8 +133,8 @@ def test_relative_slash_needed_path_stays_unknown(tmp_path, monkeypatch):
     _write_elf(app)
     _write_elf(library)
     output = (
-        " Type: DYN (Position-Independent Executable file)\\n"
-        " 0x0000000000000001 (NEEDED) Shared library: [bundle/libdemo.so]\\n"
+        " Type: DYN (Position-Independent Executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [bundle/libdemo.so]\n"
     )
     info = _inspect_with_readelf(monkeypatch, app, {"root": output})
     assert not info.resolved
@@ -156,12 +156,12 @@ def test_relative_slash_transitive_needed_path_stays_unknown(tmp_path, monkeypat
     for path in (app, root_lib, nested_lib):
         _write_elf(path)
     root_output = (
-        " Type: DYN (Position-Independent Executable file)\\n"
-        " 0x0000000000000001 (NEEDED) Shared library: [libroot.so]\\n"
-        f" 0x000000000000000f (RPATH) Library rpath: [{root_lib.parent}]\\n"
+        " Type: DYN (Position-Independent Executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [libroot.so]\n"
+        f" 0x000000000000000f (RPATH) Library rpath: [{root_lib.parent}]\n"
     )
     nested_output = (
-        " 0x0000000000000001 (NEEDED) Shared library: [nested/libnested.so]\\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [nested/libnested.so]\n"
     )
     info = _inspect_with_readelf(
         monkeypatch,
