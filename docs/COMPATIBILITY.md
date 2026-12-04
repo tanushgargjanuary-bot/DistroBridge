@@ -47,7 +47,7 @@ Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman
 ## Support boundaries
 
 - Debian stable-slim and Fedora 45 are the managed container userspaces.
-- Rootless Podman is required for Fedora; rootless Docker is supported only for Debian.
+- Rootless Podman plus `slirp4netns` is required for Fedora; rootless Docker is supported only for Debian.
 - Containers share the host kernel and are not a complete security boundary.
 - Native ELF checks do not prove symbol-version compatibility, runtime dlopen behavior, or every environment-dependent library requirement.
 - Package-name mappings are candidates, not ABI proof.
