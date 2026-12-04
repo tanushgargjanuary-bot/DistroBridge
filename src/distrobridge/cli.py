@@ -142,6 +142,8 @@ def _parser() -> argparse.ArgumentParser:
     create = env_sub.add_parser("create", help="Create or start a Debian environment")
     create.add_argument("name")
     create.add_argument("--image", default="docker.io/library/debian:stable-slim")
+    create.add_argument("--wayland", action="store_true", default=None, help="Explicitly forward the current Wayland socket (rootless Podman only)")
+    create.add_argument("--pipewire", action="store_true", default=None, help="Explicitly forward the current PipeWire socket (rootless Podman only)")
     create.add_argument("--yes", action="store_true")
 
     remove = env_sub.add_parser("remove", help="Remove an environment and its installed packages")
@@ -363,13 +365,27 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "environment":
             engine = _container_engine()
             if args.environment_action == "create":
+                requested_session = []
+                if args.wayland:
+                    requested_session.append("Wayland display socket")
+                if args.pipewire:
+                    requested_session.append("PipeWire audio socket")
+                session_text = (
+                    " It will expose only these explicitly requested host sockets: "
+                    + ", ".join(requested_session) + "."
+                    if requested_session else ""
+                )
                 message = (
                     f"Create/start {args.name!r} using image {args.image!r}? "
                     "This may download an image and create a persistent container."
+                    + session_text
                 )
                 if not _approve(message, args.yes):
                     return 1
-                result = create_environment(engine, args.name, args.image, approved=True)
+                result = create_environment(
+                    engine, args.name, args.image, approved=True,
+                    wayland=args.wayland, pipewire=args.pipewire,
+                )
                 print(json.dumps(asdict(result), indent=2))
 
             elif args.environment_action == "remove":
