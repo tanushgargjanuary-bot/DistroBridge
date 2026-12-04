@@ -18,6 +18,10 @@ from distrobridge.containers import (
 DEFAULT_FEDORA_IMAGE = "quay.io/fedora/fedora:45"
 
 
+def _validate_fedora_engine(engine: ContainerEngine) -> None:
+    _validate_fedora_engine(engine)
+
+
 def _assert_fedora(engine: ContainerEngine, container_name: str) -> None:
     result = _container(engine, "exec", container_name, "cat", "/etc/os-release", timeout=15)
     if result.returncode != 0 or not re.search(r"(?m)^ID=fedora$", result.stdout):
@@ -79,6 +83,7 @@ def install_rpm(
 ) -> None:
     if not approved:
         raise PermissionError("Installing an RPM requires explicit approval")
+    _validate_fedora_engine(engine)
     package = Path(package_path).expanduser().resolve(strict=True)
     if not package.is_file() or package.suffix.lower() != ".rpm":
         raise ValueError("Expected an existing .rpm file")
@@ -107,6 +112,7 @@ def install_rpm(
 def rpm_package_executables(
     engine: ContainerEngine, container_name: str, package_name: str
 ) -> list[str]:
+    _validate_fedora_engine(engine)
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9+_.-]*", package_name):
         raise ValueError("Invalid RPM package name")
     _assert_fedora(engine, container_name)
@@ -134,7 +140,7 @@ def run_fedora_application(
     working_directory: str | None = None,
     interactive: bool = False,
 ) -> int:
-    _validate_engine(engine)
+    _validate_fedora_engine(engine)
     _assert_fedora(engine, container_name)
     if (
         not executable.startswith(("/usr/bin/", "/usr/games/", "/opt/"))
@@ -151,3 +157,17 @@ def run_fedora_application(
         command.extend(["--workdir", working_directory])
     command.extend([container_name, "env", "HOME=/tmp", executable, *args])
     return subprocess.run([engine.command, *command], check=False, timeout=3600).returncode
+
+
+
+def remove_fedora_environment(
+    engine: ContainerEngine, name: str, *, approved: bool = False
+) -> None:
+    if not approved:
+        raise PermissionError("Removing a Fedora environment requires explicit approval")
+    _validate_fedora_engine(engine)
+    container_name = environment_container_name(name)
+    _assert_fedora(engine, container_name)
+    result = _container(engine, "rm", "--force", container_name, timeout=60)
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or "Could not remove Fedora environment")
