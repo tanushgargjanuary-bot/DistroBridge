@@ -170,3 +170,68 @@ def test_rootful_engine_cannot_launch_application(monkeypatch):
     with pytest.raises(PermissionError, match="rootful"):
         run_application(engine, "distrobridge-demo", "/usr/bin/demo")
     assert invoked is False
+
+
+def test_create_environment_can_opt_in_to_individual_wayland_and_pipewire_sockets(tmp_path, monkeypatch):
+    import os
+    import socket
+
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    runtime.chmod(0o700)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    wayland = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    pipewire = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    wayland.bind(str(runtime / "wayland-0"))
+    pipewire.bind(str(runtime / "pipewire-0"))
+    calls = []
+
+    def fake_run(command, timeout=30):
+        calls.append(command)
+        if "inspect" in command:
+            return subprocess.CompletedProcess(command, 1, "", "not found")
+        if "exec" in command:
+            return subprocess.CompletedProcess(command, 0, "ID=debian\\n", "")
+        return subprocess.CompletedProcess(command, 0, "container-id", "")
+
+    monkeypatch.setattr("distrobridge.containers._run", fake_run)
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    try:
+        environment = create_environment(
+            engine, "desktop", approved=True, wayland=True, pipewire=True,
+        )
+        command = next(item for item in calls if "run" in item)
+        assert environment.wayland is True
+        assert environment.pipewire is True
+        assert "--userns=keep-id" in command
+        assert "--tmpfs" in command
+        assert str(runtime / "wayland-0") + f":/run/user/{os.getuid()}/wayland-0:rw" in command
+        assert str(runtime / "pipewire-0") + f":/run/user/{os.getuid()}/pipewire-0:rw" in command
+        assert str(runtime) not in [
+            value.split(":", 1)[0] for value in command if value == "--volume"
+        ]
+        assert "io.distrobridge.session.wayland=true" in command
+        assert "io.distrobridge.session.pipewire=true" in command
+    finally:
+        wayland.close()
+        pipewire.close()
+
+
+def test_session_forwarding_rejects_rootless_docker(tmp_path, monkeypatch):
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    runtime.chmod(0o700)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
+    called = False
+
+    def fake_run(command, timeout=30):
+        nonlocal called
+        called = True
+        return subprocess.CompletedProcess(command, 1, "", "")
+
+    monkeypatch.setattr("distrobridge.containers._run", fake_run)
+    engine = ContainerEngine("/usr/bin/docker", "docker", "27.0", True)
+    with pytest.raises(PermissionError, match="rootless Podman"):
+        create_environment(engine, "desktop", approved=True, wayland=True)
+    assert called is False
