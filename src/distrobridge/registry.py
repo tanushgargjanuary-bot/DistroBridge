@@ -58,8 +58,8 @@ def _validate_record(raw: Any) -> Application:
     _validate_app_id(app_id)
     if not isinstance(name, str) or not name.strip() or any(ord(ch) < 32 for ch in name):
         raise ValueError("Application name must be non-empty and contain no control characters")
-    if backend not in {"native", "container"}:
-        raise ValueError("Application backend must be native or container")
+    if backend not in {"native", "container", "fedora"}:
+        raise ValueError("Application backend must be native, Debian container or Fedora")
 
     string_fields = ("artifact_path", "environment", "executable", "working_directory", "icon_path", "icon_source", "desktop_entry")
     for field_name in string_fields:
@@ -101,7 +101,7 @@ def _validate_record(raw: Any) -> Application:
             raise ValueError("Container executable must be under an allowed absolute application directory")
     if raw.get("working_directory") is not None:
         working_directory = Path(raw["working_directory"])
-        if not working_directory.is_absolute() or (backend == "container" and ".." in working_directory.parts):
+        if not working_directory.is_absolute() or (backend in {"container", "fedora"} and ".." in working_directory.parts):
             raise ValueError("Application working_directory must be a safe absolute path")
     for field_name in ("icon_path", "icon_source", "desktop_entry"):
         if raw.get(field_name) is not None and not Path(raw[field_name]).is_absolute():
