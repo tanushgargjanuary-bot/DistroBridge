@@ -125,7 +125,7 @@ def collect_host_inventory(
                 for line in result.stdout.splitlines():
                     fields = line.split()
                     if len(fields) >= 2:
-                        packages[fields[0]] = fields[1]
+                        packages[fields[0].split(":", 1)[0]] = fields[1]
                 complete = True
             else:
                 warnings.append(result.stderr.strip() or "pacman inventory query failed")
