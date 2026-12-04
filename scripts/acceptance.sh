@@ -4,13 +4,16 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 REAL_CONTAINER=0
+REAL_DESKTOP=0
 case "${1-}" in
   "") ;;
   --real-container) REAL_CONTAINER=1 ;;
+  --real-desktop) REAL_CONTAINER=1; REAL_DESKTOP=1 ;;
   -h|--help)
-    printf '%s\n' "Usage: $0 [--real-container]"
+    printf '%s\n' "Usage: $0 [--real-container|--real-desktop]"
     printf '%s\n' "Runs host diagnostics, unit/integration tests, and user install smoke tests."
-    printf '%s\n' "--real-container additionally pulls/runs a Debian container using rootless Podman/Docker."
+    printf '%s\n' "--real-container tests a real rootless Debian container and dummy session sockets."
+    printf '%s\n' "--real-desktop connects a temporary container to active Wayland and PipeWire servers."
     exit 0
     ;;
   *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
@@ -54,11 +57,15 @@ DISTROBRIDGE_PREFIX="$TMP_ROOT/prefix" sh ./uninstall.sh
 test ! -e "$TMP_ROOT/prefix/bin/distrobridge"
 printf '%s\n' "User install/reinstall/uninstall: PASS"
 
-if [ "$REAL_CONTAINER" -eq 1 ]; then
+if [ "$REAL_DESKTOP" -eq 1 ]; then
+  printf '%s\n' "== Explicit real Wayland/PipeWire protocol test =="
+  printf '%s\n' "A temporary Debian container will connect to the active desktop/audio services and install client utilities."
+  DISTROBRIDGE_REAL_CONTAINER_TESTS=1 DISTROBRIDGE_REAL_DESKTOP_TESTS=1 python3 -m pytest -q tests/test_real_container_integration.py
+elif [ "$REAL_CONTAINER" -eq 1 ]; then
   printf '%s\n' "== Explicit real rootless-container test =="
   DISTROBRIDGE_REAL_CONTAINER_TESTS=1 python3 -m pytest -q tests/test_real_container_integration.py
 else
-  printf '%s\n' "Real container lifecycle: NOT RUN (pass --real-container to opt in)"
+  printf '%s\n' "Real container lifecycle: NOT RUN (pass --real-container or --real-desktop to opt in)"
 fi
 
 printf '%s\n' "Acceptance harness: PASS"

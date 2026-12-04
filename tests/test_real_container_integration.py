@@ -11,6 +11,7 @@ from distrobridge.containers import (
     create_environment,
     detect_container_engine,
     remove_environment,
+    run_application,
 )
 
 
@@ -96,3 +97,51 @@ def test_real_rootless_wayland_pipewire_socket_mounts(tmp_path, monkeypatch):
             remove_environment(engine, name, approved=True)
         wayland.close()
         pipewire.close()
+
+
+
+@pytest.mark.skipif(
+    os.environ.get("DISTROBRIDGE_REAL_DESKTOP_TESTS") != "1",
+    reason="Set DISTROBRIDGE_REAL_DESKTOP_TESTS=1 to test real Wayland and PipeWire servers",
+)
+def test_real_wayland_and_pipewire_protocol_connections():
+    engine = detect_container_engine()
+    if engine is None or engine.kind != "podman":
+        pytest.fail("Real desktop testing requires rootless Podman")
+    name = f"phase11-desktop-{uuid.uuid4().hex[:10]}"
+    environment = None
+    try:
+        environment = create_environment(
+            engine, name, approved=True, wayland=True, pipewire=True, network="bridge",
+        )
+        assert environment.wayland is True
+        assert environment.pipewire is True
+
+        updated = _container(
+            engine, "exec", environment.container_name,
+            "apt-get", "update", "-o", "Acquire::Retries=0",
+            "-o", "Acquire::http::Timeout=30", timeout=300,
+        )
+        if updated.returncode != 0:
+            pytest.fail(f"Container apt-get update failed:\n{updated.stdout}\n{updated.stderr}")
+
+        installed = _container(
+            engine, "exec", environment.container_name, "env",
+            "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "--yes",
+            "--no-install-recommends", "wayland-utils", "pipewire-bin", timeout=300,
+        )
+        if installed.returncode != 0:
+            pytest.fail(f"Installing Wayland/PipeWire clients failed:\n{installed.stdout}\n{installed.stderr}")
+
+        wayland_status = run_application(
+            engine, environment.container_name, "/usr/bin/wayland-info",
+        )
+        assert wayland_status == 0, "wayland-info could not connect to the host compositor"
+
+        pipewire_status = run_application(
+            engine, environment.container_name, "/usr/bin/pw-cli", ["info", "0"],
+        )
+        assert pipewire_status == 0, "pw-cli could not connect to the host PipeWire server"
+    finally:
+        if environment is not None:
+            remove_environment(engine, name, approved=True)
