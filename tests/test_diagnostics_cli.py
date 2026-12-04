@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from distrobridge.cli import main
 from distrobridge.registry import Application, register_application
