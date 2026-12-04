@@ -45,6 +45,7 @@ from distrobridge.fedora import (
     install_rpm,
     rpm_package_executables,
     run_fedora_application,
+    remove_fedora_environment,
 )
 from distrobridge.dependency_resolution import (
     MAPPING_VERSION,
@@ -431,7 +432,7 @@ def main(argv: list[str] | None = None) -> int:
             elif args.fedora_action == "remove":
                 if not _approve(f"Remove Fedora environment {args.name!r} and permanently delete its installed packages?", args.yes):
                     return 1
-                remove_environment(engine, args.name, approved=True)
+                remove_fedora_environment(engine, args.name, approved=True)
                 print(f"Removed Fedora environment: {args.name}")
 
         elif args.command == "environment":
