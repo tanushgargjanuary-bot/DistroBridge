@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
-import shlex
 import re
+import shlex
+import shutil
 import subprocess
 import sys
 from dataclasses import asdict
@@ -60,8 +60,7 @@ from distrobridge.fedora import (
 )
 from distrobridge.inspection import as_dict, inspect_elf, inspect_jar
 from distrobridge.registry import get_application
-from distrobridge.rpm import inspect_rpm
-from distrobridge.rpm import package_dict as rpm_package_dict
+from distrobridge.rpm import inspect_rpm, package_dict as rpm_package_dict
 from distrobridge.runtimes import discover_java, runtime_dict
 from distrobridge.system import host_info, read_os_release
 
@@ -436,8 +435,8 @@ def main(argv: list[str] | None = None) -> int:
                 next_step = (
                     "Choose the correct executable, then register it with the unified application manager: "
                     f"distrobridge apps register --backend fedora --id {app_id} "
-                    f"--name {shlex.quote(package.name)} --environment {args.environment} "
-                    f"--executable {candidates[0]}"
+                    f"--name {shlex.quote(package.name)} --environment {shlex.quote(args.environment)} "
+                    f"--executable {shlex.quote(candidates[0])}"
                     if candidates else
                     "No executable candidates found; inspect package contents manually."
                 )
