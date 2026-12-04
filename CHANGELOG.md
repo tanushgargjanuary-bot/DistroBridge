@@ -5,6 +5,9 @@ All notable changes to DistroBridge are documented here.
 ## [0.8.0] - 2026-12-04
 
 ### Added
+- Explicit, opt-in Wayland and PipeWire Unix-socket forwarding for rootless Podman environments.
+- Host session/socket validation, private container runtime directories, mapped unprivileged UID execution, and stale-socket detection.
+- Real rootless Podman CI coverage for Debian container lifecycle and dummy GUI/audio socket mounts.
 - User-scoped installation and uninstall scripts that do not require pip or a virtual environment.
 - CI acceptance checks for installation, CLI startup, and uninstall.
 - Automated tagged-release workflow for wheel, source distribution, and checksums.
