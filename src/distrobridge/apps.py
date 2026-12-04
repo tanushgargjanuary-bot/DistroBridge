@@ -13,6 +13,7 @@ from distrobridge.containers import (
 from distrobridge.desktop import install_desktop_entry, remove_desktop_entry
 from distrobridge.detection import detect_file
 from distrobridge.engine import execute_plan, plan_execution
+from distrobridge.fedora import run_fedora_application, validate_fedora_executable
 from distrobridge.registry import (
     Application,
     get_application,
@@ -103,6 +104,42 @@ def register_container(
     return app
 
 
+def register_fedora(
+    app_id: str,
+    name: str,
+    environment: str,
+    executable: str,
+    *,
+    arguments: Sequence[str] = (),
+    working_directory: str | None = None,
+    icon_path: str | None = None,
+    terminal: bool = False,
+) -> Application:
+    """Register an executable in an existing DistroBridge Fedora environment."""
+    container_name = environment_container_name(environment)
+    engine = detect_container_engine()
+    if engine is None:
+        raise RuntimeError("Rootless Podman is required for Fedora applications")
+    validate_fedora_executable(engine, container_name, executable)
+    if working_directory is not None and (
+        not working_directory.startswith("/") or ".." in Path(working_directory).parts
+    ):
+        raise ValueError("Fedora working directory must be a safe absolute path")
+    app = Application(
+        app_id=app_id,
+        name=name,
+        backend="fedora",
+        environment=environment,
+        executable=executable,
+        arguments=tuple(arguments),
+        working_directory=working_directory,
+        icon_source=_resolve_icon_source(icon_path),
+        terminal=terminal,
+    )
+    register_application(app)
+    return app
+
+
 def launch_application(app_id: str, arguments: Sequence[str] = ()) -> int:
     app = get_application(app_id)
     if not app.installed:
@@ -118,12 +155,21 @@ def launch_application(app_id: str, arguments: Sequence[str] = ()) -> int:
             if not cwd.is_dir():
                 raise ValueError("Registered working directory is no longer a directory")
         return execute_plan(plan, combined_arguments, cwd=cwd)
-    if app.backend == "container":
+    if app.backend in {"container", "fedora"}:
         if not app.environment or not app.executable:
             raise ValueError("Container application registry entry is incomplete")
         engine = detect_container_engine()
         if engine is None:
             raise RuntimeError("A supported rootless Podman or Docker engine is required")
+        if app.backend == "fedora":
+            return run_fedora_application(
+                engine,
+                environment_container_name(app.environment),
+                app.executable,
+                combined_arguments,
+                working_directory=app.working_directory,
+                interactive=app.terminal,
+            )
         return run_application(
             engine,
             environment_container_name(app.environment),
