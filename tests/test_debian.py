@@ -58,7 +58,7 @@ def test_inspect_zstd_control_archive_with_bounded_external_decoder(tmp_path, mo
     decoder_dir = tmp_path / "bin"
     decoder_dir.mkdir()
     decoder = decoder_dir / "zstd"
-    decoder.write_text("#!/bin/sh\ncat\n")
+    decoder.write_text("#!/bin/sh\nexec /bin/cat\n")
     decoder.chmod(0o755)
     monkeypatch.setenv("PATH", str(decoder_dir))
     package = (
@@ -97,7 +97,7 @@ def test_zstd_control_archive_output_limit_is_enforced(tmp_path, monkeypatch):
     decoder_dir = tmp_path / "bin"
     decoder_dir.mkdir()
     decoder = decoder_dir / "zstd"
-    decoder.write_text("#!/bin/sh\nhead -c 4096 /dev/zero\n")
+    decoder.write_text("#!/bin/sh\nexec /usr/bin/head -c 4096 /dev/zero\n")
     decoder.chmod(0o755)
     monkeypatch.setenv("PATH", str(decoder_dir))
     monkeypatch.setattr(debian, "MAX_CONTROL_ARCHIVE", 128)
