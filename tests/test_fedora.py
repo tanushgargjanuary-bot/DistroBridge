@@ -271,3 +271,77 @@ def test_fedora_session_cli_flags_are_optional_and_explicit():
     install = _parser().parse_args(["fedora", "install", "demo.rpm", "--pipewire"])
     assert install.wayland is None
     assert install.pipewire is True
+
+
+def test_fedora_creation_removes_container_when_session_validation_fails(tmp_path, monkeypatch):
+    runtime = tmp_path / "runtime"
+    session = HostSession(1000, 1000, runtime, "wayland-test", runtime / "wayland-test", None)
+    calls = []
+
+    def fake_container(engine, *args, timeout=60):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    metadata = {
+        "wayland": "true",
+        "pipewire": "false",
+        "uid": "1000",
+        "gid": "1000",
+        "runtime_dir": str(runtime),
+        "wayland_display": "wayland-test",
+    }
+    monkeypatch.setattr("distrobridge.fedora._inspect", lambda *args: None)
+    monkeypatch.setattr("distrobridge.fedora._assert_fedora", lambda *args: None)
+    monkeypatch.setattr("distrobridge.fedora._container", fake_container)
+    monkeypatch.setattr("distrobridge.fedora.discover_host_session", lambda **kwargs: session)
+    monkeypatch.setattr("distrobridge.fedora._session_metadata", lambda *args: metadata)
+    monkeypatch.setattr(
+        "distrobridge.fedora._validate_forwarded_session",
+        lambda *args: (_ for _ in ()).throw(RuntimeError("socket inode mismatch")),
+    )
+    with pytest.raises(RuntimeError, match="socket inode mismatch"):
+        create_fedora_environment(
+            ENGINE, "fedora-broken-session", approved=True, wayland=True,
+        )
+    assert calls[-1][:3] == ("rm", "--force", environment_container_name("fedora-broken-session"))
+
+
+def test_fedora_pipewire_only_mounts_only_pipewire_socket(tmp_path, monkeypatch):
+    runtime = tmp_path / "runtime"
+    pipewire_socket = runtime / "pipewire-0"
+    session = HostSession(1000, 1000, runtime, None, None, pipewire_socket)
+    calls = []
+
+    def fake_container(engine, *args, timeout=60):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    metadata = {
+        "wayland": "false",
+        "pipewire": "true",
+        "uid": "1000",
+        "gid": "1000",
+        "runtime_dir": str(runtime),
+        "wayland_display": "",
+    }
+    monkeypatch.setattr("distrobridge.fedora._inspect", lambda *args: None)
+    monkeypatch.setattr("distrobridge.fedora._assert_fedora", lambda *args: None)
+    monkeypatch.setattr("distrobridge.fedora._container", fake_container)
+    monkeypatch.setattr("distrobridge.fedora.discover_host_session", lambda **kwargs: session)
+    monkeypatch.setattr("distrobridge.fedora._session_metadata", lambda *args: metadata)
+    monkeypatch.setattr(
+        "distrobridge.fedora._validate_forwarded_session",
+        lambda *args: (65534, 65534, "/run/user/65534", []),
+    )
+    create_fedora_environment(
+        ENGINE, "fedora-pipewire-only", approved=True, pipewire=True,
+    )
+    command = calls[0]
+    mounts = [
+        command[index + 1]
+        for index, value in enumerate(command[:-1])
+        if value == "--mount"
+    ]
+    assert mounts == [
+        f"type=glob,src={pipewire_socket},destination=/run/user/65534",
+    ]
