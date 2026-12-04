@@ -78,6 +78,10 @@ def test_fedora_container_diagnostics_validate_family_and_executable(monkeypatch
         return subprocess.CompletedProcess(args, 0, output, "")
 
     monkeypatch.setattr(app_diagnostics, "_container", fake_container)
+    monkeypatch.setattr(
+        app_diagnostics, "_session_metadata",
+        lambda *args: {"wayland": "false", "pipewire": "false"},
+    )
     app = Application(
         "fedora-demo", "Fedora Demo", "container",
         environment="fedora-apps", environment_family="fedora",
@@ -108,3 +112,34 @@ def test_fedora_container_diagnostics_report_family_mismatch(monkeypatch):
     )
     codes = {finding.code for finding in diagnose_application(app)}
     assert "CONTAINER_FAMILY_MISMATCH" in codes
+
+
+def test_fedora_container_diagnostics_report_stale_forwarded_session(monkeypatch):
+    from distrobridge import app_diagnostics
+    from distrobridge.containers import ContainerEngine
+
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    monkeypatch.setattr(app_diagnostics, "detect_container_engine", lambda: engine)
+    monkeypatch.setattr(
+        app_diagnostics, "_inspect",
+        lambda engine_arg, name, template: (
+            "quay.io/fedora/fedora:45" if template == "{{.Config.Image}}"
+            else "fedora" if "io.distrobridge.family" in template
+            else "true"
+        ),
+    )
+    monkeypatch.setattr(
+        app_diagnostics, "_session_metadata",
+        lambda *args: {"wayland": "true", "pipewire": "false"},
+    )
+    monkeypatch.setattr(
+        app_diagnostics, "_validate_forwarded_session",
+        lambda *args: (_ for _ in ()).throw(RuntimeError("forwarded Wayland socket is stale")),
+    )
+    app = Application(
+        "fedora-demo", "Fedora Demo", "container",
+        environment="fedora-apps", executable="/usr/bin/demo",
+        environment_family="fedora",
+    )
+    codes = {finding.code for finding in diagnose_application(app)}
+    assert "CONTAINER_SESSION_STALE" in codes
