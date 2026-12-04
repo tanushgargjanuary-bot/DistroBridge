@@ -153,3 +153,18 @@ def test_debian_host_uses_debian_package_names_as_candidates():
     )
     assert report.strategy == "unknown"
     assert report.unknown == ("libc6",)
+
+
+def test_32bit_deb_on_x86_64_is_unknown_not_blocked():
+    inventory = HostInventory("omarchy", "x86_64", "pacman", (), True)
+    report = analyze_debian_dependencies(_package(architecture="i386"), inventory)
+    assert report.strategy == "unknown"
+    assert "multilib" in report.reasons[0]
+
+
+def test_unknown_elf_machine_never_gets_native_strategy():
+    info = ElfInfo(64, "little", "unknown (999)", None, (), True, True, "ET_EXEC")
+    report = analyze_elf_strategy(
+        "/tmp/fake", host_architecture="x86_64", inspector=lambda _: info
+    )
+    assert report.strategy == "unknown"
