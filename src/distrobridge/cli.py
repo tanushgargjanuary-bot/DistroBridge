@@ -23,7 +23,12 @@ from distrobridge.containers import (
     run_application,
 )
 from distrobridge.debian import inspect_deb, package_dict
-from distrobridge.dependency_resolution import (\n    analyze_debian_dependencies,\n    analyze_elf_strategy,\n    collect_host_inventory,\n    strategy_dict,\n)\nfrom distrobridge.detection import detect_file
+from distrobridge.dependency_resolution import (
+    analyze_debian_dependencies,
+    analyze_elf_strategy,
+    collect_host_inventory,
+    strategy_dict,
+)\nfrom distrobridge.detection import detect_file
 from distrobridge.engine import execute_plan, plan_execution
 from distrobridge.inspection import as_dict, inspect_elf, inspect_jar
 from distrobridge.runtimes import discover_java, runtime_dict
