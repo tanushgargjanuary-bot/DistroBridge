@@ -40,3 +40,10 @@
 - **Validation:** Arch Linux container CI passed on the current Arch Python, including Ruff, the full suite and live `pacman -Q` inventory. Python 3.10–3.13 matrix and rootless Debian/Fedora Podman jobs also passed.
 - **Additional defect fixed:** The new environment exposed that unsafe working-directory validation occurred after Podman inspection. Validation now runs before any container command; a regression test asserts no engine call occurs for invalid input.
 - **Result:** Merged as PR #28. Manual Omarchy acceptance remains outstanding.
+
+## 2026-12-04 — Phase 29: explicit Arch/Omarchy host acceptance
+
+- **Goal:** Provide a safe, reproducible command for validating the real Arch/Omarchy host instead of treating Arch container CI as host proof.
+- **Changes:** Add `./scripts/acceptance.sh --arch-host` and a gated host integration test that validates Arch-family `/etc/os-release` identity and the live `pacman -Q` inventory.
+- **Safety:** The inventory query is read-only. The general acceptance harness only creates/removes its existing temporary user-install prefix; this mode does not install packages, refresh repositories, create containers or modify desktop integration.
+- **Validation:** Pending CI. Actual Omarchy execution remains pending until run on the user's host.
