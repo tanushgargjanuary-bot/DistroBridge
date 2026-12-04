@@ -92,7 +92,7 @@ def test_zstd_control_archive_requires_decoder(tmp_path, monkeypatch):
 
 
 def test_zstd_control_archive_output_limit_is_enforced(tmp_path, monkeypatch):
-    import distrobridge.debian as debian
+    from distrobridge import debian
 
     decoder_dir = tmp_path / "bin"
     decoder_dir.mkdir()
@@ -181,3 +181,17 @@ def test_container_mutations_require_approval():
         create_environment(engine, "test")
     with pytest.raises(PermissionError):
         remove_environment(engine, "test")
+
+
+def test_zstd_control_archive_timeout_kills_decoder(tmp_path, monkeypatch):
+    from distrobridge import debian
+
+    decoder_dir = tmp_path / "bin"
+    decoder_dir.mkdir()
+    decoder = decoder_dir / "zstd"
+    decoder.write_text("#!/bin/sh\\nsleep 2\\ncat\\n")
+    decoder.chmod(0o755)
+    monkeypatch.setenv("PATH", str(decoder_dir))
+    monkeypatch.setattr(debian, "ZSTD_TIMEOUT_SECONDS", 0.02)
+    with pytest.raises(ValueError, match="timed out"):
+        debian._control_archive_bytes(".zst", b"input")
