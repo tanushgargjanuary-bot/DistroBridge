@@ -135,6 +135,7 @@ def parse_x86_isa_requirement(output: str) -> str | None:
     match = re.search(r"x86 ISA needed:\s*(x86-64-v[2-4])\b", output, re.IGNORECASE)
     return match.group(1).lower() if match else None
 
+
 def _expand_needed_path(value: str, origin: Path) -> str | None:
     """Expand supported dynamic tokens in a slash-containing DT_NEEDED pathname."""
     if "/" not in value:
