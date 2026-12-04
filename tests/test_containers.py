@@ -6,11 +6,11 @@ import pytest
 
 from distrobridge.containers import (
     ContainerEngine,
+    _validate_forwarded_session,
     create_environment,
     environment_container_name,
     install_deb,
     run_application,
-    _validate_forwarded_session,
 )
 
 
