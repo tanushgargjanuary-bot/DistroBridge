@@ -375,3 +375,14 @@ def test_create_environment_rejects_unsupported_network_modes():
     engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
     with pytest.raises(ValueError, match="bridge or none"):
         create_environment(engine, "bad-network", approved=True, network="host")
+
+
+def test_debian_environment_removal_refuses_fedora_label(monkeypatch):
+    from distrobridge.containers import remove_environment
+
+    monkeypatch.setattr("distrobridge.containers._inspect", lambda *args: "fedora")
+    with pytest.raises(RuntimeError, match="fedora remove"):
+        remove_environment(
+            ContainerEngine("/usr/bin/podman", "podman", "5.0", True),
+            "fedora-test", approved=True,
+        )
