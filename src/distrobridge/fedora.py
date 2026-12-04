@@ -6,18 +6,18 @@ import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
-from distrobridge.session import discover_host_session
 from distrobridge.containers import (
     ContainerEngine,
     Environment,
     _container,
     _inspect,
-    _validate_engine,
     _session_enabled,
     _session_metadata,
+    _validate_engine,
     _validate_forwarded_session,
     environment_container_name,
 )
+from distrobridge.session import discover_host_session
 
 DEFAULT_FEDORA_IMAGE = "quay.io/fedora/fedora:45"
 
