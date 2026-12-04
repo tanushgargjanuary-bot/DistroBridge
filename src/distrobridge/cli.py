@@ -38,15 +38,6 @@ from distrobridge.containers import (
     run_application,
 )
 from distrobridge.debian import inspect_deb, package_dict
-from distrobridge.rpm import inspect_rpm, package_dict as rpm_package_dict
-from distrobridge.fedora import (
-    DEFAULT_FEDORA_IMAGE,
-    create_fedora_environment,
-    install_rpm,
-    rpm_package_executables,
-    run_fedora_application,
-    remove_fedora_environment,
-)
 from distrobridge.dependency_resolution import (
     MAPPING_VERSION,
     analyze_debian_dependencies,
@@ -56,8 +47,18 @@ from distrobridge.dependency_resolution import (
 )
 from distrobridge.detection import detect_file
 from distrobridge.engine import execute_plan, plan_execution
+from distrobridge.fedora import (
+    DEFAULT_FEDORA_IMAGE,
+    create_fedora_environment,
+    install_rpm,
+    remove_fedora_environment,
+    rpm_package_executables,
+    run_fedora_application,
+)
 from distrobridge.inspection import as_dict, inspect_elf, inspect_jar
 from distrobridge.registry import get_application
+from distrobridge.rpm import inspect_rpm
+from distrobridge.rpm import package_dict as rpm_package_dict
 from distrobridge.runtimes import discover_java, runtime_dict
 from distrobridge.system import host_info, read_os_release
 
