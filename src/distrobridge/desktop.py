@@ -65,7 +65,7 @@ def _exec_argument(value: str) -> str:
 def _validate_icon(path: Path) -> None:
     if path.suffix.lower() == ".png":
         with path.open("rb") as stream:
-            if stream.read(8) != b"\\x89PNG\\r\\n\\x1a\\n":
+            if stream.read(8) != b"\x89PNG\r\n\x1a\n":
                 raise ValueError("Icon file does not contain a valid PNG signature")
         return
     try:
@@ -81,6 +81,8 @@ def _validate_icon(path: Path) -> None:
         for key, value in element.attrib.items():
             if key.rsplit("}", 1)[-1].lower() in {"href", "src"} and value and not value.startswith("#"):
                 raise ValueError("SVG icons must not reference external resources")
+            if key.rsplit("}", 1)[-1].lower() == "style" and "url(" in value.lower() and "url(#" not in value.lower():
+                raise ValueError("SVG icons must not load external style resources")
 
 
 def _copy_icon(source: str | None, destination: Path) -> str | None:
@@ -191,7 +193,7 @@ def remove_desktop_entry(app: Application) -> None:
             f"{app.app_id}.png", f"{app.app_id}.svg"
         }:
             raise PermissionError("Registered icon path is outside the DistroBridge icon directory")
+        if icon_path.is_symlink():
+            raise PermissionError("Refusing to remove a symlinked icon")
         if icon_path.exists():
-            if icon_path.is_symlink():
-                raise PermissionError("Refusing to remove a symlinked icon")
             icon_path.unlink()
