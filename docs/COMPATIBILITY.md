@@ -73,3 +73,11 @@ ELF inspection walks declared `DT_NEEDED` dependencies of resolved shared librar
 ## ELF program interpreter
 
 For dynamically linked ELF executables, the requested `PT_INTERP` path is checked for existence and its ELF class, endianness and machine are compared with the application. A missing or incompatible interpreter recommends a matching userspace; unreadable metadata remains unknown. This does not prove the interpreter's runtime behavior or its own complete dependency closure.
+
+
+## Structured ELF preflight output
+
+The ELF strategy report exposes separate checks for architecture, CPU ISA, program interpreter, direct libraries, transitive libraries and symbol versions. Each check uses `pass`, `fail`, `unknown` or `not_applicable`. The overall strategy remains conservative: unknown evidence cannot be promoted to a native recommendation. These check statuses describe inspected metadata, not a guarantee of successful application execution.
+
+
+Transitive library symbol-version requirements are also compared with the selected dependency's exported version definitions. The traversal has a 30-second budget in addition to per-command timeouts and graph-size limits. Missing versions recommend a compatible userspace; incomplete evidence remains unknown.

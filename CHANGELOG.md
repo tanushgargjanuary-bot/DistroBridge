@@ -5,6 +5,8 @@ All notable changes to DistroBridge are documented here.
 ## [Unreleased]
 
 ### Added
+- Validate non-weak symbol-version requirements throughout the bounded transitive ELF dependency graph, with a shared inspection time budget.
+- Structured ELF preflight evidence for architecture, CPU ISA, interpreter, direct/transitive libraries and symbol-version checks in JSON compatibility output.
 - Validate the requested ELF program interpreter's existence, ELF class, endianness and machine before recommending native execution.
 - Bounded transitive ELF shared-library dependency traversal with cycle detection, missing-library reporting and conservative unknown states.
 - ELF GNU property notes are inspected for x86-64-v2/v3/v4 requirements and compared with Linux host CPU flags; unsupported requirements are blocked because containers share the host CPU.

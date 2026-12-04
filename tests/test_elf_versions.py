@@ -304,3 +304,99 @@ def test_inspect_elf_reports_missing_interpreter(tmp_path, monkeypatch):
 
     monkeypatch.setattr(module.subprocess, "run", runner)
     assert inspect_elf(app).interpreter_status == "missing"
+
+
+
+def test_elf_strategy_emits_structured_preflight_checks():
+    from distrobridge.dependency_resolution import X86_64_ISA_FLAGS, strategy_dict
+    info = _elf(
+        isa_level="x86-64-v2",
+        isa_checked=True,
+        interpreter="/lib64/ld-linux-x86-64.so.2",
+        interpreter_status="compatible",
+        transitive_resolved=(("/usr/lib/libroot.so", "libnested.so", "/usr/lib/libnested.so"),),
+        version_checked=True,
+    )
+    report = analyze_elf_strategy(
+        "/tmp/example", host_architecture="x86_64",
+        inspector=lambda _: info,
+        cpu_flags=set(X86_64_ISA_FLAGS["x86-64-v2"]),
+    )
+    checks = {item.name: item.status for item in report.checks}
+    assert checks == {
+        "architecture": "pass",
+        "cpu_isa": "pass",
+        "interpreter": "pass",
+        "direct_libraries": "pass",
+        "transitive_libraries": "pass",
+        "symbol_versions": "pass",
+    }
+    payload = strategy_dict(report)
+    assert payload["checks"][0]["name"] == "architecture"
+
+
+def test_elf_preflight_preserves_unknown_and_failed_evidence():
+    info = _elf(
+        isa_level="x86-64-v3",
+        isa_checked=True,
+        interpreter="/lib64/ld.so",
+        interpreter_status="unknown",
+        transitive_unknown=("readelf timeout",),
+        version_checked=False,
+    )
+    report = analyze_elf_strategy(
+        "/tmp/example", host_architecture="x86_64",
+        inspector=lambda _: info, cpu_flags=set(),
+    )
+    checks = {item.name: item.status for item in report.checks}
+    assert checks["cpu_isa"] == "fail"
+    assert checks["interpreter"] == "unknown"
+    assert checks["transitive_libraries"] == "unknown"
+    assert checks["symbol_versions"] == "unknown"
+
+
+
+def test_transitive_symbol_version_mismatch_recommends_compatible_userspace():
+    report = analyze_elf_strategy(
+        "/tmp/example", host_architecture="x86_64",
+        inspector=lambda _: _elf(
+            transitive_version_missing=(("libnested.so", "NESTED_2.0"),)
+        ),
+    )
+    assert report.strategy == "container"
+    assert report.missing == ("libnested.so requires NESTED_2.0",)
+
+
+def test_incomplete_transitive_symbol_versions_remain_unknown():
+    report = analyze_elf_strategy(
+        "/tmp/example", host_architecture="x86_64",
+        inspector=lambda _: _elf(transitive_version_unknown=("libnested.so",)),
+    )
+    assert report.strategy == "unknown"
+    assert report.unknown == ("libnested.so",)
+
+
+
+def test_elf_preflight_inspects_target_once():
+    calls = []
+    report = analyze_elf_strategy(
+        "/tmp/example", host_architecture="x86_64",
+        inspector=lambda path: calls.append(path) or _elf(),
+    )
+    assert calls == ["/tmp/example"]
+    assert report.checks
+
+
+
+def test_missing_readelf_produces_unknown_preflight_checks():
+    info = _elf(readelf_available=False, needed=(), resolved=())
+    report = analyze_elf_strategy(
+        "/tmp/example", host_architecture="x86_64", inspector=lambda _: info
+    )
+    checks = {item.name: item.status for item in report.checks}
+    assert checks["architecture"] == "pass"
+    assert checks["cpu_isa"] == "unknown"
+    assert checks["interpreter"] == "unknown"
+    assert checks["direct_libraries"] == "unknown"
+    assert checks["transitive_libraries"] == "unknown"
+    assert checks["symbol_versions"] == "unknown"
