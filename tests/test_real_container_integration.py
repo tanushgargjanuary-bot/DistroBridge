@@ -123,7 +123,7 @@ def test_real_wayland_and_pipewire_protocol_connections():
             "-o", "Acquire::http::Timeout=30", timeout=300,
         )
         if updated.returncode != 0:
-            pytest.fail(f"Container apt-get update failed:\\n{updated.stdout}\\n{updated.stderr}")
+            pytest.fail(f"Container apt-get update failed:\n{updated.stdout}\n{updated.stderr}")
 
         installed = _container(
             engine, "exec", environment.container_name, "env",
@@ -131,7 +131,7 @@ def test_real_wayland_and_pipewire_protocol_connections():
             "--no-install-recommends", "wayland-utils", "pipewire-bin", timeout=300,
         )
         if installed.returncode != 0:
-            pytest.fail(f"Installing Wayland/PipeWire clients failed:\\n{installed.stdout}\\n{installed.stderr}")
+            pytest.fail(f"Installing Wayland/PipeWire clients failed:\n{installed.stdout}\n{installed.stderr}")
 
         wayland_status = run_application(
             engine, environment.container_name, "/usr/bin/wayland-info",
