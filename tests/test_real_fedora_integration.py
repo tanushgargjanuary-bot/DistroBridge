@@ -9,8 +9,8 @@ from distrobridge.containers import detect_container_engine
 from distrobridge.fedora import (
     _container,
     create_fedora_environment,
-    run_fedora_application,
     remove_fedora_environment,
+    run_fedora_application,
 )
 
 
