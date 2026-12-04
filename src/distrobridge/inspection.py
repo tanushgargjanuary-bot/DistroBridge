@@ -46,7 +46,7 @@ def inspect_elf(path: str | Path) -> ElfInfo:
     target = Path(path).expanduser()
     with target.open("rb") as stream:
         header = stream.read(64)
-    if len(header) < 20 or header[:4] != b"\\x7fELF":
+    if len(header) < 20 or header[:4] != b"\x7fELF":
         raise ValueError(f"Not a valid ELF header: {target}")
     elf_class, data = header[4], header[5]
     if elf_class not in (1, 2) or data not in (1, 2):
@@ -77,14 +77,14 @@ def inspect_elf(path: str | Path) -> ElfInfo:
             warnings.append("readelf inspection timed out")
         if result is not None and result.returncode == 0:
             output = result.stdout
-            match = re.search(r"Requesting program interpreter:\\s*([^\\]]+)", output)
+            match = re.search(r"Requesting program interpreter:\s*([^\]]+)", output)
             interpreter = match.group(1).strip() if match else None
-            type_match = re.search(r"^\\s*Type:\\s*(.+)$", output, re.MULTILINE)
+            type_match = re.search(r"^\s*Type:\s*(.+)$", output, re.MULTILINE)
             if type_match:
                 elf_type = f"{elf_type} ({type_match.group(1).strip()})"
-            needed = tuple(dict.fromkeys(re.findall(r"Shared library: \\[([^\\]]+)\\]", output)))
-            rpath_match = re.search(r"\\(RPATH\\).*?Library rpath: \\[([^\\]]*)\\]", output)
-            runpath_match = re.search(r"\\(RUNPATH\\).*?Library runpath: \\[([^\\]]*)\\]", output)
+            needed = tuple(dict.fromkeys(re.findall(r"Shared library: \[([^\]]+)\]", output)))
+            rpath_match = re.search(r"\(RPATH\).*?Library rpath: \[([^\]]*)\]", output)
+            runpath_match = re.search(r"\(RUNPATH\).*?Library runpath: \[([^\]]*)\]", output)
             rpath = tuple(item for item in (rpath_match.group(1).split(":") if rpath_match else []) if item)
             runpath = tuple(item for item in (runpath_match.group(1).split(":") if runpath_match else []) if item)
             static = not bool(needed or interpreter)
@@ -119,7 +119,7 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                         )
                         if cache.returncode == 0:
                             for line in cache.stdout.splitlines():
-                                cache_match = re.match(r"\\s*(\\S+)\\s+\\(.*?\\)\\s+=>\\s+(\\S+)", line)
+                                cache_match = re.match(r"\s*(\S+)\s+\(.*?\)\s+=>\s+(\S+)", line)
                                 if cache_match:
                                     cache_paths.setdefault(cache_match.group(1), []).append(cache_match.group(2))
                         else:
