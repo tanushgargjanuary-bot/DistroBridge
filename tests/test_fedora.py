@@ -78,7 +78,7 @@ def test_install_rpm_runs_dnf_only_inside_fedora_and_cleans_payload(tmp_path, mo
     install_rpm(ENGINE, "container", package, approved=True)
     assert calls[0][0] == "cp"
     dnf = next(call for call in calls if "dnf" in call)
-    assert dnf[1:4] == ("exec", "container", "dnf")
+    assert dnf[:3] == ("exec", "container", "dnf")
     assert "--setopt=install_weak_deps=False" in dnf
     assert calls[-1][0:5] == ("exec", "container", "rm", "-f", "/tmp/distrobridge-package.rpm")
 
@@ -106,7 +106,7 @@ def test_rpm_executable_discovery_is_path_restricted(monkeypatch):
 
     def fake_container(engine, *args, timeout=60):
         calls.append(args)
-        if args[1:3] == ("rpm", "-ql"):
+        if args[2:4] == ("rpm", "-ql"):
             return subprocess.CompletedProcess(
                 args, 0, "/usr/bin/demo\n/etc/demo.conf\n/opt/demo/run\n", "",
             )
