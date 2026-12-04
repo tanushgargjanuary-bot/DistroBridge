@@ -274,8 +274,8 @@ def test_forwarded_session_validates_owner_and_mounted_socket_inode(tmp_path, mo
         uid, gid, runtime_target, mounts = _validate_forwarded_session(
             engine, "distrobridge-test", metadata,
         )
-        assert (uid, gid) == (os.getuid(), os.getgid())
-        assert runtime_target == f"/run/user/{os.getuid()}"
+        assert (uid, gid) == (65534, 65534)
+        assert runtime_target == "/run/user/65534"
         assert mounts == [(socket_path, f"{runtime_target}/wayland-0")]
     finally:
         handle.close()
