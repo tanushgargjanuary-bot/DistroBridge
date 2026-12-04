@@ -33,12 +33,13 @@ A `DT_NEEDED` entry containing a slash is a pathname, not a library name to sear
 On each target host:
 
 1. Install DistroBridge development dependencies from the repository instructions.
-2. Run ./scripts/acceptance.sh.
+2. On Arch Linux or Omarchy, run ./scripts/acceptance.sh --arch-host to verify the actual host identity and live read-only pacman inventory. This does not install packages or create containers.
+3. Run ./scripts/acceptance.sh.
 3. Run ./scripts/acceptance.sh --real-container on a host with rootless Podman or Docker. This may download debian:stable-slim and creates/removes temporary test containers.
 4. Run ./scripts/acceptance.sh --real-fedora on a host with rootless Podman. This downloads Fedora 45, installs `hello` with DNF, executes it as an unprivileged user and removes the container.
 5. On an active Wayland + PipeWire desktop with rootless Podman and network access, run ./scripts/acceptance.sh --real-desktop for Debian and ./scripts/acceptance.sh --real-fedora-desktop for Fedora. These install client utilities in disposable containers and test real protocol connections.
-6. Record distribution name/version, kernel, Python version, container engine/version, and exact pass/fail output below.
-7. Repeat after a clean install and after upgrading an existing user installation.
+7. Record distribution name/version, kernel, Python version, container engine/version, and exact pass/fail output below.
+8. Repeat after a clean install and after upgrading an existing user installation.
 
 ## Host result log
 

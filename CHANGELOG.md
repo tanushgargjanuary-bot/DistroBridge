@@ -5,6 +5,7 @@ All notable changes to DistroBridge are documented here.
 ## [Unreleased]
 
 ### Added
+- Add explicit `--arch-host` acceptance mode for Arch/Omarchy identity and read-only pacman inventory validation.
 - Add dedicated Arch Linux userspace CI with live read-only pacman inventory verification.
 - Expand `$ORIGIN` and `${ORIGIN}` in slash-containing ELF `DT_NEEDED` pathnames relative to the declaring executable or shared object; unsupported tokens remain unknown.
 - ELF `DT_NEEDED` entries containing slashes are handled as pathnames; relative pathnames remain unknown when runtime working-directory context is unavailable.
