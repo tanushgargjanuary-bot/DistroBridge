@@ -120,7 +120,7 @@ def register_fedora(
     engine = detect_container_engine()
     if engine is None:
         raise RuntimeError("Rootless Podman is required for Fedora applications")
-    validate_fedora_executable(engine, container_name, executable)
+    validate_fedora_executable(engine, container_name, executable, working_directory)
     if working_directory is not None and (
         not working_directory.startswith("/") or ".." in Path(working_directory).parts
     ):
