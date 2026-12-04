@@ -128,7 +128,15 @@ Remove a desktop entry or registration. The application artifact and container a
 ./bin/distrobridge apps remove example-app
 ~~~
 
-The registry is stored at `$XDG_DATA_HOME/distrobridge/apps.json` (default `~/.local/share/distrobridge/apps.json`). Desktop entries are written to `$XDG_DATA_HOME/applications`; DistroBridge-owned icons and launcher wrappers live under `$XDG_DATA_HOME/distrobridge`. Registration, desktop integration and removal request approval; `--yes` explicitly approves. Container terminal apps request an interactive host TTY; graphical display/audio forwarding remains unsupported.
+The registry is stored at `$XDG_DATA_HOME/distrobridge/apps.json` (default `~/.local/share/distrobridge/apps.json`). Desktop entries are written to `$XDG_DATA_HOME/applications`; DistroBridge-owned icons and launcher wrappers live under `$XDG_DATA_HOME/distrobridge`. Registration, desktop integration and removal request approval; `--yes` explicitly approves. Container terminal apps request an interactive host TTY. Optional Wayland and PipeWire socket forwarding is available only when explicitly selected at environment creation with rootless Podman; see the security notes below.
+
+Optional desktop/audio forwarding (Wayland and PipeWire only) must be selected when the environment is created. Each requested socket is validated and mounted individually; the entire host runtime directory is never mounted:
+
+~~~bash
+./bin/distrobridge environment create debian-desktop --wayland --pipewire
+~~~
+
+This requires an active session with XDG_RUNTIME_DIR, WAYLAND_DISPLAY and/or the PipeWire pipewire-0 socket. Forwarding grants the container access to the corresponding desktop/audio service. It is unavailable with Docker. Existing environments cannot be retrofitted; remove and recreate them to change forwarding. X11, PulseAudio socket forwarding, DBus, portals, clipboard and GPU acceleration are not supported. Session restarts can invalidate mounted sockets; recreate the environment if a stale-socket error appears.
 
 Remove an environment and all packages/files stored inside it:
 
@@ -167,7 +175,7 @@ The command requests approval; use `--yes` only when explicitly approving the wr
 - A Debian environment has bridge networking so APT can retrieve packages. This is an explicit network-enabled environment, not an offline sandbox.
 - Package inspection reads only the control archive. It does not extract or execute package payloads or maintainer scripts on the host.
 - Package installation runs inside the Debian container after explicit approval.
-- Application execution uses an unprivileged container UID, streams output without buffering it in memory, and does not automatically expose host display/audio sockets.
+- Terminal-only application execution uses UID 65534. If Wayland/PipeWire forwarding is explicitly enabled, the application runs as the mapped host UID/GID and receives only the selected socket mounts. Applications can interact with the services exposed through those sockets; this is not a hostile-code sandbox.
 - Package-install temporary files are removed after the operation. A failed APT install may still leave partial package-manager changes; inspect dpkg state before retrying.
 
 Containers are not a complete security boundary for hostile software. Do not run untrusted applications unless you accept the risks of executing them in a container.
@@ -178,7 +186,7 @@ Containers are not a complete security boundary for hostile software. Do not run
 - ELF analysis resolves declared libraries through RPATH/RUNPATH, the linker cache and standard paths, and checks library ELF class/machine. It does not prove symbol-version compatibility, account for every runtime `dlopen` call, or reproduce the process `LD_LIBRARY_PATH` environment.
 - The control archive parser currently supports gzip, xz and bzip2 compression; zstd-compressed control archives are not yet supported.
 - The initial environment is Debian stable-slim; arbitrary distributions and cross-architecture emulation are not supported.
-- GUI applications in containers need display/audio forwarding, which is not implemented in this phase. Container desktop entries do not imply GUI compatibility.
+- Container GUI support is limited to opt-in Wayland socket forwarding; PipeWire audio is separately opt-in. X11, PulseAudio socket forwarding, DBus, portals, clipboard and GPU acceleration are not supported. A working display socket does not guarantee an application's toolkit dependencies are installed.
 - Icons are supplied by the user in this phase; automatic icon extraction from Debian package payloads is not implemented.
 - The application registry and desktop integration are user-scoped. Removing an app registration does not uninstall its package or delete its application artifact.
 - Applications that need kernel modules, host drivers, privileged services, or special hardware access may not work in a container.
