@@ -222,7 +222,7 @@ Containers are not a complete security boundary for hostile software. Do not run
 
 - Dependency expressions are parsed, but full Debian version comparison and dependency satisfiability are delegated to APT.
 - ELF analysis resolves declared libraries through RPATH/RUNPATH, the linker cache and standard paths, and checks library ELF class/machine. It does not prove symbol-version compatibility, account for every runtime `dlopen` call, or reproduce the process `LD_LIBRARY_PATH` environment.
-- The control archive parser currently supports gzip, xz and bzip2 compression; zstd-compressed control archives are not yet supported.
+- The control archive parser supports gzip, xz, bzip2 and zstd. Zstd requires the optional host `zstd` executable; decompression is time- and size-bounded.
 - Debian stable-slim and Fedora 45 are the supported managed userspaces. Other distributions and cross-architecture emulation are not supported.
 - RPM inspection is bounded and read-only; Fedora installation is rootless-Podman-only. The RPM payload is copied into Fedora and installed by DNF; RPM maintainer scripts run inside that container, not on the host.
 - GUI/audio support is limited to opt-in Wayland and PipeWire socket forwarding for Debian and Fedora rootless Podman environments. X11, PulseAudio socket forwarding, DBus, portals, clipboard and GPU acceleration are unsupported. A working socket does not guarantee that an application's toolkit dependencies are installed.

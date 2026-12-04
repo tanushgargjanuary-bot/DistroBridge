@@ -4,6 +4,8 @@ This document separates implemented code paths from environments that have actua
 
 ## Current evidence
 
+Debian `.deb` control metadata supports gzip, xz, bzip2 and zstd compression. Zstd requires the optional host `zstd` executable; decompression is bounded by a timeout and expanded-size limit.
+
 | Area | Automated evidence | Real-host evidence | Status |
 |---|---|---|---|
 | Python CLI | CI on Python 3.10–3.13, ubuntu-latest | Not equivalent to every distro | CI-covered |
