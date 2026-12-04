@@ -1,0 +1,131 @@
+"""Safe metadata inspection for ELF binaries and Java archives."""
+from __future__ import annotations
+
+import re
+import shutil
+import struct
+import subprocess
+import zipfile
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class ElfInfo:
+    bits: int
+    endian: str
+    machine: str
+    interpreter: str | None
+    needed: tuple[str, ...]
+    static: bool
+    readelf_available: bool
+    elf_type: str
+    missing: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class JarInfo:
+    main_class: str | None
+    automatic_module_name: str | None
+    implementation_title: str | None
+    implementation_version: str | None
+    multi_release: bool
+    manifest_present: bool
+    minimum_java_major: int | None
+
+
+def _elf_machine(raw: int) -> str:
+    return {3: "x86", 40: "ARM", 62: "x86_64", 183: "AArch64", 243: "RISC-V"}.get(raw, f"unknown ({raw})")
+
+
+def inspect_elf(path: str | Path) -> ElfInfo:
+    target = Path(path).expanduser()
+    with target.open("rb") as stream:
+        header = stream.read(64)
+    if len(header) < 20 or header[:4] != b"\x7fELF":
+        raise ValueError(f"Not a valid ELF header: {target}")
+    elf_class, data = header[4], header[5]
+    if elf_class not in (1, 2) or data not in (1, 2):
+        raise ValueError("Unsupported or malformed ELF class/endianness")
+    endian = "little" if data == 1 else "big"
+    byte_order = "<" if data == 1 else ">"
+    machine = struct.unpack(f"{byte_order}H", header[18:20])[0]
+    elf_type_code = struct.unpack(f"{byte_order}H", header[16:18])[0]
+    elf_type = {1: "ET_REL", 2: "ET_EXEC", 3: "ET_DYN"}.get(elf_type_code, f"unknown ({elf_type_code})")
+    interpreter = None
+    needed: tuple[str, ...] = ()
+    missing: tuple[str, ...] = ()
+    static = True
+    warnings: list[str] = []
+    readelf = shutil.which("readelf")
+    if readelf:
+        # readelf parses metadata; unlike ldd it does not load the target's libraries.
+        result = subprocess.run([readelf, "-h", "-l", "-d", str(target)], capture_output=True, text=True, check=False)
+        if result.returncode == 0:
+            match = re.search(r"Requesting program interpreter:\s*([^\]]+)", result.stdout)
+            interpreter = match.group(1).strip() if match else None
+            type_match = re.search(r"^\s*Type:\s*(.+)$", result.stdout, re.MULTILINE)
+            if type_match:
+                elf_type = f"{elf_type} ({type_match.group(1).strip()})"
+            needed = tuple(dict.fromkeys(re.findall(r"Shared library: \[([^\]]+)\]", result.stdout)))
+            static = not bool(needed or interpreter)
+            if needed:
+                ldconfig = shutil.which("ldconfig")
+                if ldconfig:
+                    cache = subprocess.run([ldconfig, "-p"], capture_output=True, text=True, check=False)
+                    available = set(re.findall(r"\s+([^\s]+) \(.*?\) =>", cache.stdout)) if cache.returncode == 0 else set()
+                    missing = tuple(name for name in needed if name not in available)
+                else:
+                    search_dirs = (Path("/lib"), Path("/usr/lib"), Path("/lib64"), Path("/usr/lib64"), Path("/usr/local/lib"))
+                    missing = tuple(name for name in needed if not any((directory / name).exists() for directory in search_dirs))
+        else:
+            warnings.append("readelf could not fully inspect program headers/dynamic section")
+    else:
+        warnings.append("readelf unavailable; shared-library dependencies and interpreter are unknown")
+    return ElfInfo(
+        32 if elf_class == 1 else 64, endian, _elf_machine(machine), interpreter,
+        needed, static, bool(readelf), elf_type, missing, tuple(warnings),
+    )
+
+
+def _manifest_attributes(raw: str) -> dict[str, str]:
+    # JAR manifest continuation lines begin with one space.
+    unfolded = re.sub(r"\r?\n ", "", raw)
+    attrs: dict[str, str] = {}
+    for line in unfolded.replace("\r\n", "\n").split("\n"):
+        if not line or line.startswith(" ") or ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        attrs[key.strip().lower()] = value.strip()
+    return attrs
+
+
+def inspect_jar(path: str | Path) -> JarInfo:
+    target = Path(path).expanduser()
+    if not zipfile.is_zipfile(target):
+        raise ValueError(f"Not a valid JAR/ZIP archive: {target}")
+    with zipfile.ZipFile(target) as archive:
+        names = {name.upper(): name for name in archive.namelist()}
+        manifest_name = names.get("META-INF/MANIFEST.MF")
+        attrs = _manifest_attributes(archive.read(manifest_name).decode("utf-8", "replace")) if manifest_name else {}
+        class_versions: list[int] = []
+        for name in archive.namelist():
+            if not name.endswith(".class") or name.startswith("META-INF/versions/"):
+                continue
+            with archive.open(name) as class_file:
+                header = class_file.read(8)
+            if len(header) == 8 and header[:4] == b"\xca\xfe\xba\xbe":
+                class_versions.append(struct.unpack(">H", header[6:8])[0])
+        major = max(class_versions, default=0)
+        minimum_java = major - 44 if major >= 46 else (1 if major == 45 else None)
+        return JarInfo(
+            attrs.get("main-class"), attrs.get("automatic-module-name"),
+            attrs.get("implementation-title"), attrs.get("implementation-version"),
+            attrs.get("multi-release", "false").lower() == "true",
+            manifest_name is not None, minimum_java,
+        )
+
+
+def as_dict(value: ElfInfo | JarInfo) -> dict[str, object]:
+    return asdict(value)
