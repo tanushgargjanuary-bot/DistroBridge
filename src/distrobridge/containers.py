@@ -249,7 +249,10 @@ def create_environment(
         raise RuntimeError(result.stderr.strip() or "Container creation failed")
     try:
         _assert_debian(engine, container_name)
-    except RuntimeError:
+        if session is not None:
+            metadata = _session_metadata(engine, container_name)
+            _validate_forwarded_session(engine, container_name, metadata)
+    except (RuntimeError, ValueError, PermissionError):
         _container(engine, "rm", "--force", container_name, timeout=60)
         raise
     return Environment(name, container_name, image, True, requested_wayland, requested_pipewire)
