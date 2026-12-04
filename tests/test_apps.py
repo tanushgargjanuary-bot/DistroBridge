@@ -55,3 +55,11 @@ def test_unavailable_application_does_not_launch(monkeypatch):
         assert "unavailable" in str(exc)
     else:
         raise AssertionError("Expected unavailable application to be rejected")
+
+
+def test_apps_list_cli_uses_xdg_registry(tmp_path, monkeypatch, capsys):
+    from distrobridge.cli import main
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    assert main(["apps", "list"]) == 0
+    assert capsys.readouterr().out.strip() == "[]"
