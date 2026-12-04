@@ -215,7 +215,7 @@ def test_create_environment_can_opt_in_to_individual_wayland_and_pipewire_socket
             if value == "--volume"
         ]
         assert len(volumes) == 2
-        assert str(runtime) not in volumes
+        assert all(value.split(":", 1)[0] != str(runtime) for value in volumes)
         assert "io.distrobridge.session.wayland=true" in command
         assert "io.distrobridge.session.pipewire=true" in command
     finally:
