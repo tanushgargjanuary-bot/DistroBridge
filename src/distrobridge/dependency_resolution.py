@@ -213,9 +213,16 @@ def analyze_debian_dependencies(
         "i386": {"i386", "i486", "i586", "i686"},
     }
     host_arch = inventory.architecture.lower()
-    arch_ok = package.architecture == "all" or package.architecture.lower() in host_aliases.get(
-        host_arch, {host_arch}
-    )
+    package_arch = package.architecture.lower()
+    if host_arch in {"x86_64", "amd64"} and package_arch in {"i386", "i486", "i586", "i686"}:
+        return StrategyReport(
+            "unknown", "low",
+            ("A 32-bit x86 package may run on this 64-bit host, but multilib and 32-bit dependency support are not verified.",),
+            (), (), (), ("32-bit loader and library architecture",), (),
+            False,
+            ("A Debian container does not automatically enable 32-bit multiarch or emulate another CPU architecture.",),
+        )
+    arch_ok = package_arch == "all" or package_arch in host_aliases.get(host_arch, {host_arch})
     if not arch_ok:
         return StrategyReport(
             "blocked", "high",
@@ -313,8 +320,21 @@ def analyze_elf_strategy(
         "aarch64": {"aarch64", "arm64"}, "arm64": {"aarch64", "arm64"},
         "i686": {"x86", "i386"}, "i386": {"x86", "i386"},
     }
-    machine_alias = {"x86_64": "x86_64", "AArch64": "aarch64", "x86": "i386"}.get(info.machine, "")
-    if machine_alias and machine_alias not in aliases.get(host, {host}):
+    machine_alias = {"x86_64": "x86_64", "AArch64": "aarch64", "x86": "i386"}.get(info.machine)
+    if machine_alias is None:
+        return StrategyReport(
+            "unknown", "low", (f"ELF machine {info.machine!r} is not covered by the architecture compatibility table.",),
+            (), (), (), ("ELF architecture compatibility",), (), False,
+            ("No architecture-specific compatibility evidence is available.",),
+        )
+    if machine_alias == "i386" and host in {"x86_64", "amd64"} and info.bits == 32:
+        return StrategyReport(
+            "unknown", "low",
+            ("A 32-bit x86 ELF may run on this 64-bit host, but multilib loader and library support are not verified.",),
+            (), (), (), ("32-bit loader and library architecture",), (), False,
+            ("The host linker cache may contain libraries for a different ELF class.",),
+        )
+    if machine_alias not in aliases.get(host, {host}):
         return StrategyReport(
             "blocked", "high", (f"ELF architecture {info.machine} does not match host {host}.",),
             (), (), (), (), (), False,
