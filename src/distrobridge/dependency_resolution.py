@@ -8,8 +8,8 @@ import platform
 import shutil
 import subprocess
 from dataclasses import asdict, dataclass
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from distrobridge.debian import DebianPackage, Dependency
 from distrobridge.inspection import ElfInfo, inspect_elf
