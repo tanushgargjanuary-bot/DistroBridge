@@ -112,7 +112,7 @@ def _parser() -> argparse.ArgumentParser:
     fedora_install.add_argument("--yes", action="store_true")
     fedora_run = fedora_sub.add_parser("run", help="Run an app inside a Fedora environment")
     fedora_run.add_argument("--environment", required=True)
-    fedora_run.add_argument("--command", required=True)
+    fedora_run.add_argument("--command", dest="executable", required=True)
     fedora_run.add_argument("app_args", nargs=argparse.REMAINDER)
     fedora_remove = fedora_sub.add_parser("remove", help="Delete a Fedora environment and its packages")
     fedora_remove.add_argument("name")
@@ -428,7 +428,7 @@ def main(argv: list[str] | None = None) -> int:
             elif args.fedora_action == "run":
                 app_args = args.app_args[1:] if args.app_args[:1] == ["--"] else args.app_args
                 return run_fedora_application(
-                    engine, environment_container_name(args.environment), args.command, app_args,
+                    engine, environment_container_name(args.environment), args.executable, app_args,
                 )
             elif args.fedora_action == "remove":
                 if not _approve(f"Remove Fedora environment {args.name!r} and permanently delete its installed packages?", args.yes):
