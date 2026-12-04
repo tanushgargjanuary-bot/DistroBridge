@@ -11,7 +11,10 @@ from pathlib import Path
 
 from distrobridge import __version__
 from distrobridge.app_diagnostics import (
-    diagnose_application, diagnose_registry, finding_dict, repair_plan,
+    diagnose_application,
+    diagnose_registry,
+    finding_dict,
+    repair_plan,
 )
 from distrobridge.apps import (
     install_app_desktop,
