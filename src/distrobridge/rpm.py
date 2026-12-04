@@ -186,9 +186,10 @@ def inspect_rpm(path: str | Path) -> RpmPackage:
     if not target.is_file():
         raise FileNotFoundError(target)
     with target.open("rb") as stream:
-        lead = _read_exact(stream, LEAD_SIZE, "lead")
-        if lead[:4] != RPM_MAGIC:
+        magic = _read_exact(stream, 4, "lead signature")
+        if magic != RPM_MAGIC:
             raise ValueError("Invalid RPM lead signature")
+        lead = magic + _read_exact(stream, LEAD_SIZE - 4, "lead")
         if lead[4:6] != b"\x03\x00":
             raise ValueError("Unsupported RPM lead version")
         _read_header(stream)
