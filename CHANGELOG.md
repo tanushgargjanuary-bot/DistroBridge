@@ -2,6 +2,18 @@
 
 All notable changes to DistroBridge are documented here.
 
+## [0.10.0] - 2026-12-04
+
+### Added
+- Unified application registry records now carry a backward-compatible Debian/Fedora environment family.
+- Container application registration detects the family from DistroBridge-owned environment labels.
+- Unified application launch routes Fedora apps through the rootless Fedora backend and Debian apps through the Debian backend.
+- Fedora application desktop entries, launchers, diagnostics and ownership-safe removal.
+- Real Fedora CI now verifies the full RPM-to-desktop-launch workflow.
+
+### Security
+- Unknown or mismatched environment families fail closed; legacy unlabelled container records remain Debian by default.
+
 ## [0.9.0] - 2026-12-04
 
 ### Added

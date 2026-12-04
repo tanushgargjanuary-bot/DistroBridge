@@ -12,7 +12,8 @@ This document separates implemented code paths from environments that have actua
 | AppImage/JAR inspection and execution | Unit tests | Depends on host runtime/libraries | Partial |
 | Debian .deb metadata inspection | Unit tests for archive/control parsing | No arbitrary-package acceptance claim | Partial |
 | RPM metadata inspection | Bounded parser tests for headers, dependency arrays and malformed inputs | No arbitrary-package acceptance claim | CI-covered |
-| Fedora rootless container lifecycle | Unit tests; dedicated Ubuntu CI Podman test builds a local RPM, inspects it, installs it through DNF and executes its app | Manual host acceptance pending | CI-covered; host-pending |
+| Fedora rootless container lifecycle | Dedicated Ubuntu CI Podman test builds a local RPM, inspects it, installs it through DNF and executes its app | Manual host acceptance pending | CI-covered; host-pending |
+| Fedora registry and desktop launch | Real Fedora CI registers an installed RPM app, creates its desktop entry, executes the generated launcher and removes only owned assets | Manual desktop session acceptance pending | CI-covered; host-pending |
 | Fedora RPM installation | DNF package installation tested in real Fedora container; local RPM copy/install covered by unit mocks | Arbitrary third-party RPM acceptance pending | Partial |
 | Rootless Debian container lifecycle | Dedicated Ubuntu CI job passed with rootless Podman | Manual target-host acceptance still pending | CI-covered; host-pending |
 | Debian/Ubuntu host | Ubuntu CI runner with rootless Podman lifecycle and socket-mount tests | Manual acceptance not recorded | CI-covered; manual host-pending |

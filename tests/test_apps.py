@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from distrobridge import apps
+from distrobridge.containers import ContainerEngine
 from distrobridge.registry import Application
 
 
@@ -70,6 +73,14 @@ def test_container_registration_cli_requires_and_accepts_approval(tmp_path, monk
     from distrobridge.cli import main
     from distrobridge.registry import get_application
 
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: engine)
+    monkeypatch.setattr(
+        apps, "_inspect",
+        lambda engine_arg, container, template: (
+            "debian:stable-slim" if template == "{{.Config.Image}}" else "debian"
+        ),
+    )
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     command = [
         "apps", "register", "--id", "terminal-demo", "--name", "Terminal Demo",
@@ -81,4 +92,91 @@ def test_container_registration_cli_requires_and_accepts_approval(tmp_path, monk
     assert main([*command, "--yes"]) == 0
     app = get_application("terminal-demo")
     assert app.backend == "container"
+    assert app.environment_family == "debian"
     assert app.terminal is True
+
+
+def test_fedora_container_launch_uses_fedora_backend(monkeypatch):
+    app = Application(
+        "fedora-demo", "Fedora Demo", "container",
+        environment="fedora-apps", environment_family="fedora",
+        executable="/usr/bin/demo",
+    )
+    engine = object()
+    captured = {}
+    monkeypatch.setattr(apps, "get_application", lambda _: app)
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: engine)
+
+    def run(engine_arg, container, executable, arguments, **kwargs):
+        captured.update(engine=engine_arg, container=container, executable=executable, kwargs=kwargs)
+        return 23
+
+    monkeypatch.setattr(apps, "run_fedora_application", run)
+    assert apps.launch_application("fedora-demo") == 23
+    assert captured["engine"] is engine
+    assert captured["executable"] == "/usr/bin/demo"
+
+
+def test_container_registration_detects_fedora_from_owned_environment(monkeypatch):
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: engine)
+
+    def inspect(engine_arg, container, template):
+        if template == "{{.Config.Image}}":
+            return "quay.io/fedora/fedora:45"
+        if "io.distrobridge.family" in template:
+            return "fedora"
+        return None
+
+    monkeypatch.setattr(apps, "_inspect", inspect)
+    app = apps.register_container(
+        "fedora-demo", "Fedora Demo", "fedora-apps", "/usr/bin/demo",
+    )
+    assert app.environment_family == "fedora"
+
+
+def test_container_registration_rejects_family_assertion_mismatch(monkeypatch):
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: engine)
+    monkeypatch.setattr(
+        apps, "_inspect",
+        lambda engine, container, template: (
+            "quay.io/fedora/fedora:45" if template == "{{.Config.Image}}" else "fedora"
+        ),
+    )
+    with pytest.raises(ValueError, match="does not match"):
+        apps.register_container(
+            "fedora-demo", "Fedora Demo", "fedora-apps", "/usr/bin/demo",
+            environment_family="debian",
+        )
+
+
+def test_container_registration_requires_existing_environment(monkeypatch):
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: object())
+    monkeypatch.setattr(apps, "_inspect", lambda *args: None)
+    with pytest.raises(FileNotFoundError, match="No DistroBridge environment"):
+        apps.register_container(
+            "missing-demo", "Missing Demo", "missing", "/usr/bin/demo",
+        )
+
+
+def test_container_registration_cli_can_assert_fedora_family(tmp_path, monkeypatch):
+    from distrobridge.cli import main
+    from distrobridge.registry import get_application
+
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: engine)
+    monkeypatch.setattr(
+        apps, "_inspect",
+        lambda engine_arg, container, template: (
+            "quay.io/fedora/fedora:45" if template == "{{.Config.Image}}" else "fedora"
+        ),
+    )
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    command = [
+        "apps", "register", "--id", "fedora-demo", "--name", "Fedora Demo",
+        "--backend", "container", "--environment", "fedora-apps",
+        "--family", "fedora", "--executable", "/usr/bin/demo", "--yes",
+    ]
+    assert main(command) == 0
+    assert get_application("fedora-demo").environment_family == "fedora"

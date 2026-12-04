@@ -6,6 +6,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from distrobridge.containers import (
+    _inspect,
     detect_container_engine,
     environment_container_name,
     run_application,
@@ -13,6 +14,7 @@ from distrobridge.containers import (
 from distrobridge.desktop import install_desktop_entry, remove_desktop_entry
 from distrobridge.detection import detect_file
 from distrobridge.engine import execute_plan, plan_execution
+from distrobridge.fedora import run_fedora_application
 from distrobridge.registry import (
     Application,
     get_application,
@@ -80,6 +82,7 @@ def register_container(
     working_directory: str | None = None,
     icon_path: str | None = None,
     terminal: bool = False,
+    environment_family: str | None = None,
 ) -> Application:
     if not executable.startswith(("/usr/bin/", "/usr/games/", "/opt/")) or ".." in Path(executable).parts:
         raise ValueError("Container executable must be under /usr/bin, /usr/games or /opt")
@@ -87,12 +90,32 @@ def register_container(
         not working_directory.startswith("/") or ".." in Path(working_directory).parts
     ):
         raise ValueError("Container working directory must be a safe absolute path")
-    environment_container_name(environment)
+    container_name = environment_container_name(environment)
+    engine = detect_container_engine()
+    if engine is None:
+        raise RuntimeError("A supported rootless Podman or Docker engine is required")
+    image = _inspect(engine, container_name, "{{.Config.Image}}")
+    if image is None:
+        raise FileNotFoundError(f"No DistroBridge environment exists: {environment}")
+    family = _inspect(
+        engine, container_name, '{{index .Config.Labels "io.distrobridge.family"}}',
+    )
+    if family in (None, "", "<no value>"):
+        family = "debian"
+    elif family not in {"debian", "fedora"}:
+        raise ValueError(f"Unsupported container environment family label: {family!r}")
+    if environment_family is not None and environment_family != family:
+        raise ValueError(
+            f"Requested environment family {environment_family!r} does not match detected {family!r}"
+        )
+    if family == "fedora" and engine.kind != "podman":
+        raise PermissionError("Fedora application registration requires rootless Podman")
     app = Application(
         app_id=app_id,
         name=name,
         backend="container",
         environment=environment,
+        environment_family=family,
         executable=executable,
         arguments=tuple(arguments),
         working_directory=working_directory,
@@ -124,7 +147,14 @@ def launch_application(app_id: str, arguments: Sequence[str] = ()) -> int:
         engine = detect_container_engine()
         if engine is None:
             raise RuntimeError("A supported rootless Podman or Docker engine is required")
-        return run_application(
+        family = app.environment_family or "debian"
+        if family == "debian":
+            runner = run_application
+        elif family == "fedora":
+            runner = run_fedora_application
+        else:
+            raise ValueError(f"Unsupported registered container family: {family!r}")
+        return runner(
             engine,
             environment_container_name(app.environment),
             app.executable,

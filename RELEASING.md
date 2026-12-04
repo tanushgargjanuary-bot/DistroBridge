@@ -20,12 +20,13 @@
 - [ ] At least one Arch-based host and one Debian/Ubuntu host are tested manually; record exact distro, version, kernel, engine and results in docs/COMPATIBILITY.md.
 - [ ] ./scripts/acceptance.sh --real-desktop passes on at least one real Wayland + PipeWire host with rootless Podman.
 - [ ] At least one real GUI application and one real PipeWire audio client are tested, not only protocol utilities.
+- [ ] Fedora application registration, desktop launcher, diagnostics and removal pass the real Fedora integration workflow.
 - [ ] No unresolved critical/high-severity security issues.
 - [ ] Release notes describe breaking changes and migration steps.
 
 ## Publishing
 
-Push a version tag such as `v0.9.0` after merging the matching version bump. The tagged-release workflow builds wheel and source archives, generates checksums, and publishes a GitHub Release. The workflow does not run privileged container tests.
+Push a version tag such as `v0.10.0` after merging the matching version bump. The tagged-release workflow builds wheel and source archives, generates checksums, and publishes a GitHub Release. The workflow does not run privileged container tests.
 
 ## Current release gate
 
