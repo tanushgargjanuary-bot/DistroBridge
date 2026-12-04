@@ -14,6 +14,7 @@ This document separates implemented code paths from environments that have actua
 | RPM metadata inspection | Bounded parser tests for headers, dependency arrays and malformed inputs | No arbitrary-package acceptance claim | CI-covered |
 | Fedora rootless container lifecycle | Unit tests; dedicated Ubuntu CI Podman test builds a local RPM, inspects it, installs it through DNF and executes its app | Manual host acceptance pending | CI-covered; host-pending |
 | Fedora RPM installation | DNF package installation tested in real Fedora container; local RPM copy/install covered by unit mocks | Arbitrary third-party RPM acceptance pending | Partial |
+| Fedora application registry | CI integration builds RPM, installs it, registers app, launches it, creates/removes desktop entry and diagnoses it | Manual host acceptance pending | CI-covered; host-pending |
 | Rootless Debian container lifecycle | Dedicated Ubuntu CI job passed with rootless Podman | Manual target-host acceptance still pending | CI-covered; host-pending |
 | Debian/Ubuntu host | Ubuntu CI runner with rootless Podman lifecycle and socket-mount tests | Manual acceptance not recorded | CI-covered; manual host-pending |
 | Arch/Omarchy host | No Arch CI job | Manual acceptance not recorded | Unverified |
@@ -36,7 +37,7 @@ On each target host:
 
 ## Host result log
 
-Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman Debian lifecycle and dummy Wayland/PipeWire socket-mount tests. These tests validate mount and UID behavior, not an actual compositor or audio stream. No manually verified Arch/Omarchy or Debian/Ubuntu host results are currently recorded. The real desktop protocol harness is available but has not yet been run on a maintainer host.
+Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman Debian lifecycle, Fedora RPM build/inspect/install/launch, Fedora registry and desktop-entry lifecycle, and dummy Wayland/PipeWire socket-mount tests. These tests validate mount and UID behavior, not an actual compositor or audio stream. No manually verified Arch/Omarchy or Debian/Ubuntu host results are currently recorded. The real desktop protocol harness is available but has not yet been run on a maintainer host.
 
 | Host | Distribution/version | Kernel | Engine/version | Acceptance result | Date |
 |---|---|---|---|---|---|
