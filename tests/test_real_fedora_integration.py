@@ -14,7 +14,6 @@ from distrobridge.fedora import (
     install_rpm,
     remove_fedora_environment,
     rpm_package_executables,
-    run_fedora_application,
 )
 from distrobridge.rpm import inspect_rpm
 
