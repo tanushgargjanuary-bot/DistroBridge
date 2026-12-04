@@ -182,7 +182,10 @@ def remove_fedora_environment(
 
 
 def validate_fedora_executable(
-    engine: ContainerEngine, container_name: str, executable: str
+    engine: ContainerEngine,
+    container_name: str,
+    executable: str,
+    working_directory: str | None = None,
 ) -> None:
     """Verify a Fedora application path exists and is executable, without running it."""
     _validate_fedora_engine(engine)
@@ -193,9 +196,22 @@ def validate_fedora_executable(
         raise ValueError(
             "Application executable must be an absolute path inside an allowed application directory"
         )
+    if working_directory is not None and (
+        not working_directory.startswith("/")
+        or ".." in Path(working_directory).parts
+    ):
+        raise ValueError("Fedora working directory must be a safe absolute path")
     _assert_fedora(engine, container_name)
     result = _container(engine, "exec", container_name, "test", "-x", executable, timeout=15)
     if result.returncode != 0:
         raise FileNotFoundError(
             f"Fedora executable is missing or not executable: {executable}"
         )
+    if working_directory is not None:
+        directory = _container(
+            engine, "exec", container_name, "test", "-d", working_directory, timeout=15,
+        )
+        if directory.returncode != 0:
+            raise FileNotFoundError(
+                f"Fedora working directory does not exist: {working_directory}"
+            )
