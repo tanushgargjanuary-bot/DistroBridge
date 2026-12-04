@@ -7,9 +7,9 @@ import pytest
 
 from distrobridge.containers import detect_container_engine, remove_environment
 from distrobridge.fedora import (
+    _container,
     create_fedora_environment,
     run_fedora_application,
-    _container,
 )
 
 
