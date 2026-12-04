@@ -133,7 +133,7 @@ def test_fedora_diagnostics_detect_stale_forwarded_session(monkeypatch):
     monkeypatch.setattr(
         app_diagnostics, "_container",
         lambda engine_arg, *args, timeout=30: subprocess.CompletedProcess(
-            args, 0, "ID=fedora\n" if "os-release" in args else "", "",
+            args, 0, "ID=fedora\n" if "os-release" in " ".join(args) else "", "",
         ),
     )
     monkeypatch.setattr(
@@ -172,7 +172,7 @@ def test_fedora_working_directory_is_checked_inside_container(monkeypatch):
     monkeypatch.setattr(
         app_diagnostics, "_container",
         lambda engine_arg, *args, timeout=30: subprocess.CompletedProcess(
-            args, 0, "ID=fedora\n" if "os-release" in args else "", "",
+            args, 0, "ID=fedora\n" if "os-release" in " ".join(args) else "", "",
         ),
     )
     monkeypatch.setattr(
