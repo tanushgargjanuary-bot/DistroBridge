@@ -361,7 +361,7 @@ def run_application(
     if interactive:
         command.extend(["--interactive", "--tty"])
     metadata = _session_metadata(engine, container_name)
-    uid, gid, runtime_target, mounted = _validate_forwarded_session(engine, container_name, metadata)
+    uid, gid, runtime_target, _ = _validate_forwarded_session(engine, container_name, metadata)
     command.extend(["--user", f"{uid}:{gid}"])
     if working_directory is not None:
         if not working_directory.startswith("/") or ".." in Path(working_directory).parts:
