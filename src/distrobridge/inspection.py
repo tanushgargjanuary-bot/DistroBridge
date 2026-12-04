@@ -227,6 +227,9 @@ def inspect_elf(path: str | Path) -> ElfInfo:
 
             rpath_dirs = expand_search_paths(rpath)
             runpath_dirs = expand_search_paths(runpath)
+            # DT_RUNPATH supersedes DT_RPATH when both tags are present.
+            root_search_dirs = runpath_dirs if runpath_match else rpath_dirs
+            inherited_root_rpath = tuple(rpath_dirs) if rpath_match and not runpath_match else ()
             standard_dirs = [
                 Path("/lib"), Path("/usr/lib"), Path("/lib64"),
                 Path("/usr/lib64"), Path("/usr/local/lib"),
@@ -254,9 +257,8 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                 unresolved: list[str] = []
                 for name in needed:
                     candidates = (
-                        [str(directory / name) for directory in rpath_dirs]
+                        [str(directory / name) for directory in root_search_dirs]
                         + cache_paths.get(name, [])
-                        + [str(directory / name) for directory in runpath_dirs]
                         + [str(directory / name) for directory in standard_dirs]
                     )
                     wrong_architecture: list[str] = []
@@ -277,25 +279,26 @@ def inspect_elf(path: str | Path) -> ElfInfo:
 
                 # Walk the declared DT_NEEDED graph without loading any target library.
                 # Every node and readelf invocation is bounded; cycles are deduplicated.
-                queue: list[tuple[str, int]] = [
-                    (library_path, 1) for _, library_path in resolved
+                queue: list[tuple[str, int, tuple[Path, ...]]] = [
+                    (library_path, 1, inherited_root_rpath) for _, library_path in resolved
                 ]
-                visited: set[str] = set()
+                visited: set[tuple[str, tuple[str, ...]]] = set()
                 version_definitions_cache: dict[str, set[str] | None] = {}
                 dependency_deadline = time.monotonic() + MAX_ELF_DEPENDENCY_SECONDS
                 while queue:
                     if time.monotonic() >= dependency_deadline:
                         transitive_unknown.append("dependency graph inspection time limit reached")
                         break
-                    parent_path, depth = queue.pop(0)
+                    parent_path, depth, inherited_rpath_dirs = queue.pop(0)
                     try:
                         canonical_parent = str(Path(parent_path).resolve(strict=True))
                     except OSError:
                         transitive_unknown.append(parent_path)
                         continue
-                    if canonical_parent in visited:
+                    visit_key = (canonical_parent, tuple(str(item) for item in inherited_rpath_dirs))
+                    if visit_key in visited:
                         continue
-                    visited.add(canonical_parent)
+                    visited.add(visit_key)
                     if len(visited) > MAX_ELF_DEPENDENCY_NODES:
                         transitive_unknown.append("dependency graph node limit reached")
                         break
@@ -364,11 +367,18 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                         return result_dirs
                     nested_rpath_dirs = nested_dirs(rpath_match_nested)
                     nested_runpath_dirs = nested_dirs(runpath_match_nested)
+                    own_rpath_dirs = [] if runpath_match_nested else nested_rpath_dirs
+                    effective_rpath_dirs = list(inherited_rpath_dirs)
+                    for directory in own_rpath_dirs:
+                        if directory not in effective_rpath_dirs:
+                            effective_rpath_dirs.append(directory)
+                    # RPATH is inherited down the dependency chain; RUNPATH applies
+                    # only to this object's direct dependencies.
                     for dependency in nested_needed:
                         candidates = (
-                            [str(directory / dependency) for directory in nested_rpath_dirs]
-                            + cache_paths.get(dependency, [])
+                            [str(directory / dependency) for directory in effective_rpath_dirs]
                             + [str(directory / dependency) for directory in nested_runpath_dirs]
+                            + cache_paths.get(dependency, [])
                             + [str(directory / dependency) for directory in standard_dirs]
                         )
                         selected = None
@@ -408,7 +418,7 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                                         (dependency, version) for version in required_versions
                                         if version not in definitions
                                     )
-                            queue.append((selected, depth + 1))
+                            queue.append((selected, depth + 1, tuple(effective_rpath_dirs)))
                         elif wrong_arch:
                             transitive_incompatible.extend((dependency, item) for item in wrong_arch)
                         elif unresolved_token:

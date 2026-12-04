@@ -81,3 +81,14 @@ The ELF strategy report exposes separate checks for architecture, CPU ISA, progr
 
 
 Transitive library symbol-version requirements are also compared with the selected dependency's exported version definitions. The traversal has a 30-second budget in addition to per-command timeouts and graph-size limits. Missing versions recommend a compatible userspace; incomplete evidence remains unknown.
+
+## ELF loader search-path fidelity
+
+The metadata resolver now follows these modeled precedence rules for declared DT_NEEDED entries:
+
+- DT_RUNPATH supersedes DT_RPATH on the same ELF object.
+- An object's DT_RUNPATH is used for its direct dependencies only; it is not propagated to grandchildren.
+- DT_RPATH is propagated through the inspected dependency chain when that object has no DT_RUNPATH.
+- The modeled filesystem search then checks the linker cache and standard library directories.
+
+This remains an approximation, not a reproduction of the glibc dynamic loader. LD_LIBRARY_PATH, secure-execution behavior, loader namespaces, hardware-capability directories, audit modules, dlopen, and distribution-specific linker configuration are not fully modeled. A resolved metadata graph is not proof that the application will load successfully at runtime. When these conditions matter, use the matching userspace and validate with an approved runtime test.
