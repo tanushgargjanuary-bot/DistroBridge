@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import shlex
+import re
 import subprocess
 import sys
 from dataclasses import asdict
@@ -21,6 +23,7 @@ from distrobridge.apps import (
     launch_application,
     list_applications,
     register_container,
+    register_fedora,
     register_native,
     remove_app_desktop,
     remove_application,
@@ -113,6 +116,8 @@ def _parser() -> argparse.ArgumentParser:
     fedora_run = fedora_sub.add_parser("run", help="Run an app inside a Fedora environment")
     fedora_run.add_argument("--environment", required=True)
     fedora_run.add_argument("--command", dest="executable", required=True)
+    fedora_run.add_argument("--working-directory")
+    fedora_run.add_argument("--terminal", action="store_true")
     fedora_run.add_argument("app_args", nargs=argparse.REMAINDER)
     fedora_remove = fedora_sub.add_parser("remove", help="Delete a Fedora environment and its packages")
     fedora_remove.add_argument("name")
@@ -133,13 +138,13 @@ def _parser() -> argparse.ArgumentParser:
     app_show = apps_sub.add_parser("show", help="Show a registered application")
     app_show.add_argument("app_id")
 
-    app_register = apps_sub.add_parser("register", help="Register a native or container application")
+    app_register = apps_sub.add_parser("register", help="Register a native, Debian-container or Fedora application")
     app_register.add_argument("--id", dest="app_id", required=True)
     app_register.add_argument("--name", required=True)
-    app_register.add_argument("--backend", choices=("native", "container"), default="native")
+    app_register.add_argument("--backend", choices=("native", "container", "fedora"), default="native")
     app_register.add_argument("--path", help="Native ELF, AppImage or JAR artifact")
-    app_register.add_argument("--environment", help="Existing DistroBridge Debian environment")
-    app_register.add_argument("--executable", help="Executable path inside the container")
+    app_register.add_argument("--environment", help="Existing DistroBridge Debian or Fedora environment")
+    app_register.add_argument("--executable", help="Executable path inside the selected container")
     app_register.add_argument("--arg", dest="app_args", action="append", default=[])
     app_register.add_argument("--working-directory")
     app_register.add_argument("--icon", help="Optional local PNG or safe SVG icon")
@@ -363,9 +368,19 @@ def main(argv: list[str] | None = None) -> int:
                         icon_path=args.icon,
                         terminal=args.terminal,
                     )
+                elif args.backend == "fedora":
+                    if not args.environment or not args.executable:
+                        raise ValueError("Fedora registration requires --environment and --executable")
+                    app = register_fedora(
+                        args.app_id, args.name, args.environment, args.executable,
+                        arguments=args.app_args,
+                        working_directory=args.working_directory,
+                        icon_path=args.icon,
+                        terminal=args.terminal,
+                    )
                 else:
                     if not args.environment or not args.executable:
-                        raise ValueError("Container registration requires --environment and --executable")
+                        raise ValueError("Debian container registration requires --environment and --executable")
                     app = register_container(
                         args.app_id, args.name, args.environment, args.executable,
                         arguments=args.app_args,
@@ -417,18 +432,29 @@ def main(argv: list[str] | None = None) -> int:
                 environment = create_fedora_environment(engine, args.environment, args.image, approved=True)
                 install_rpm(engine, environment.container_name, args.path, approved=True)
                 candidates = rpm_package_executables(engine, environment.container_name, package.name)
+                app_id = re.sub(r"[^a-z0-9._-]+", "-", package.name.lower()).strip("-")[:80] or "rpm-app"
+                next_step = (
+                    "Choose the correct executable, then register it with the unified application manager: "
+                    f"distrobridge apps register --backend fedora --id {app_id} "
+                    f"--name {shlex.quote(package.name)} --environment {args.environment} "
+                    f"--executable {candidates[0]}"
+                    if candidates else
+                    "No executable candidates found; inspect package contents manually."
+                )
                 print(json.dumps({
                     "environment": asdict(environment),
                     "installed_package": package.name,
                     "version": package.version,
                     "release": package.release,
                     "executable_candidates": candidates,
-                    "next_step": f"distrobridge fedora run --environment {args.environment} --command /path/to/executable" if candidates else "No executable candidates found; inspect package contents manually.",
+                    "next_step": next_step,
                 }, indent=2))
             elif args.fedora_action == "run":
                 app_args = args.app_args[1:] if args.app_args[:1] == ["--"] else args.app_args
                 return run_fedora_application(
                     engine, environment_container_name(args.environment), args.executable, app_args,
+                    working_directory=args.working_directory,
+                    interactive=args.terminal,
                 )
             elif args.fedora_action == "remove":
                 if not _approve(f"Remove Fedora environment {args.name!r} and permanently delete its installed packages?", args.yes):
