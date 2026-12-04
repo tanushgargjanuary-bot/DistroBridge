@@ -168,3 +168,76 @@ def test_cpu_flags_reader_uses_intersection_for_heterogeneous_hosts(tmp_path):
         "processor : 1\nflags : sse4_2 avx\n"
     )
     assert read_host_cpu_flags(cpuinfo) == {"sse4_2", "avx"}
+
+
+
+def _write_test_elf(path):
+    import struct
+    header = bytearray(64)
+    header[:4] = b"\x7fELF"
+    header[4] = 2
+    header[5] = 1
+    struct.pack_into("<H", header, 16, 3)
+    struct.pack_into("<H", header, 18, 62)
+    path.write_bytes(header)
+
+
+def test_inspect_elf_walks_transitive_dependencies(tmp_path, monkeypatch):
+    import subprocess
+
+    import distrobridge.inspection as module
+
+    app = tmp_path / "app"
+    root_lib = tmp_path / "libroot.so"
+    nested_lib = tmp_path / "libnested.so"
+    for item in (app, root_lib, nested_lib):
+        _write_test_elf(item)
+    monkeypatch.setattr(module.shutil, "which",
+                        lambda name: "/usr/bin/readelf" if name == "readelf" else None)
+
+    def runner(command, **kwargs):
+        args = command[1:]
+        target = command[-1]
+        if args[:3] == ["-h", "-l", "-d"]:
+            out = ("  Type: DYN (Position-Independent Executable file)\n"
+                   f" 0x0000000000000001 (NEEDED) Shared library: [libroot.so]\n"
+                   f" 0x000000000000000f (RPATH) Library rpath: [{tmp_path}]\n")
+        elif args[0] == "-n" or args[0] == "--version-info":
+            out = ""
+        elif args[0] == "-d" and target == str(root_lib):
+            out = (" 0x0000000000000001 (NEEDED) Shared library: [libnested.so]\n"
+                   f" 0x000000000000000f (RPATH) Library rpath: [{tmp_path}]\n")
+        elif args[0] == "-d":
+            out = ""
+        else:
+            raise AssertionError(command)
+        return subprocess.CompletedProcess(command, 0, out, "")
+
+    monkeypatch.setattr(module.subprocess, "run", runner)
+    info = inspect_elf(app)
+    assert ("libroot.so", str(root_lib)) in info.resolved
+    assert any(name == "libnested.so" and path == str(nested_lib)
+               for _, name, path in info.transitive_resolved)
+    assert not info.transitive_missing
+    assert not info.transitive_unknown
+
+
+def test_transitive_missing_dependency_prevents_native_strategy():
+    report = analyze_elf_strategy(
+        "/tmp/example",
+        host_architecture="x86_64",
+        inspector=lambda _: _elf(
+            transitive_missing=("libnested.so required by /usr/lib/libroot.so",)
+        ),
+    )
+    assert report.strategy == "container"
+    assert report.missing == ("libnested.so required by /usr/lib/libroot.so",)
+
+
+def test_incomplete_transitive_graph_never_claims_native():
+    report = analyze_elf_strategy(
+        "/tmp/example",
+        host_architecture="x86_64",
+        inspector=lambda _: _elf(transitive_unknown=("dependency graph node limit reached",)),
+    )
+    assert report.strategy == "unknown"

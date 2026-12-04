@@ -63,3 +63,8 @@ Debian version relations are evaluated with dpkg-compatible ordering only when t
 ## CPU instruction-set compatibility
 
 ELF GNU property notes declaring x86-64-v2, v3 or v4 requirements are compared with effective flags exposed by Linux `/proc/cpuinfo`. A missing required feature blocks native execution. A Debian/Fedora userspace container shares the host CPU and cannot repair an unsupported instruction-set requirement. Missing CPU evidence remains unknown; this check applies only to x86-64 GNU property declarations.
+
+
+## Transitive ELF dependency closure
+
+ELF inspection walks declared `DT_NEEDED` dependencies of resolved shared libraries using bounded `readelf -d` calls. It deduplicates cycles and limits traversal to 256 library nodes and eight dependency levels. Missing transitive libraries recommend an isolated userspace; incomplete evidence remains unknown. This is a conservative approximation, not a complete reimplementation of the dynamic loader: `LD_LIBRARY_PATH`, secure-execution rules, audit modules, dlopen and every RPATH/RUNPATH inheritance case are not modeled.
