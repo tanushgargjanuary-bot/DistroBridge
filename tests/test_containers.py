@@ -62,6 +62,8 @@ def test_run_application_verifies_debian_and_streams_arguments(monkeypatch):
 
     def fake_container(engine, *args, timeout=60):
         calls.append((args, timeout))
+        if args[0] == "inspect":
+            return subprocess.CompletedProcess(args, 0, "debian", "")
         return subprocess.CompletedProcess(args, 0, "ID=debian\n", "")
 
     def fake_run(command, **kwargs):
@@ -97,6 +99,8 @@ def test_interactive_container_application_uses_host_tty(monkeypatch):
     captured = {}
 
     def fake_container(engine, *args, timeout=60):
+        if args[0] == "inspect":
+            return subprocess.CompletedProcess(args, 0, "debian", "")
         return subprocess.CompletedProcess(args, 0, "ID=debian\n", "")
 
     def fake_run(command, **kwargs):
