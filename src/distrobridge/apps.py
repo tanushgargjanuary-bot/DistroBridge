@@ -84,7 +84,7 @@ def register_container(
         executable=executable,
         arguments=tuple(arguments),
         working_directory=working_directory,
-        icon_path=icon_path,
+        icon_source=icon_path,
         terminal=terminal,
     )
     register_application(app)
