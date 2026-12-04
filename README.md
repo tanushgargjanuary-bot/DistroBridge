@@ -4,7 +4,7 @@
 
 DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian package needs a Debian userspace, DistroBridge can use an isolated rootless container instead of modifying the host distribution.
 
-> **Status: early development.** Phase 5 adds a persistent application registry, unified native/container launch dispatch, and safe XDG desktop integration. GUI/audio forwarding for container apps is not implemented.
+> **Status: early development.** Phase 6 adds structured application diagnostics and approved repair of missing DistroBridge-owned desktop entries. GUI/audio forwarding for container apps is not implemented.
 
 ## Capabilities
 
@@ -24,7 +24,7 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 - Host package databases and libraries are not modified by Debian package installation
 - XDG application registry with atomic JSON persistence and schema validation
 - Unified native and rootless Debian-container application registration and launch commands
-- DistroBridge-owned desktop entries, launcher wrappers and validated PNG/SVG icon copies
+- DistroBridge-owned desktop entries, launcher wrappers and validated PNG/SVG icon copies\n- Structured application diagnostics with stable codes, evidence, severity and repairability\n- Non-mutating repair plans and explicitly approved desktop-entry regeneration
 
 ## Requirements
 
@@ -119,7 +119,7 @@ Remove an environment and all packages/files stored inside it:
 ./bin/distrobridge environment remove debian-stable
 ~~~
 
-## Container security model
+## Diagnostics and repair\n\nInspect all registered applications or one application. These commands are read-only:\n\n~~~bash\n./bin/distrobridge doctor --json\n./bin/distrobridge apps diagnose\n./bin/distrobridge apps diagnose example-app\n./bin/distrobridge apps repair-plan example-app\n~~~\n\nThe JSON findings include stable diagnostic codes, severity, evidence, and separate flags for diagnosability, repairability, safe automation, and required user action. DistroBridge does not execute applications during diagnosis and never uses `ldd` on inspected files.\n\nThe only automated repair in this phase is regeneration of a missing DistroBridge-owned desktop entry for an existing native application payload:\n\n~~~bash\n./bin/distrobridge apps repair example-app\n~~~\n\nThe command requests approval; use `--yes` only when explicitly approving the write. It verifies that the resulting desktop entry exists. Missing payloads, broken registry data, missing libraries, and container failures require user action. DistroBridge preserves an unreadable registry instead of replacing it.\n\n## Container security model
 
 - Only rootless Podman or rootless Docker is accepted. Rootful daemons are rejected.
 - Containers are not privileged; all Linux capabilities are dropped and no-new-privileges is enabled.
