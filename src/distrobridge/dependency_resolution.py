@@ -1,0 +1,343 @@
+"""Evidence-based, read-only dependency and execution strategy analysis.
+
+Package-name mappings are candidate hints only. They never establish ABI compatibility.
+"""
+from __future__ import annotations
+
+import platform
+import re
+import shutil
+import subprocess
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Callable
+
+from distrobridge.debian import DebianPackage, Dependency
+from distrobridge.inspection import ElfInfo, inspect_elf
+
+# Debian package -> likely host package candidates. This is deliberately conservative.
+# Values are discovery hints, not assertions of equivalent versions or ABI.
+DEBIAN_TO_HOST: dict[str, tuple[str, ...]] = {
+    "libc6": ("glibc",),
+    "libgcc-s1": ("gcc-libs",),
+    "libstdc++6": ("gcc-libs",),
+    "zlib1g": ("zlib",),
+    "libssl3": ("openssl",),
+    "libssl1.1": ("openssl-1.1", "openssl"),
+    "libx11-6": ("libx11",),
+    "libxcb1": ("libxcb",),
+    "libasound2": ("alsa-lib",),
+    "libfreetype6": ("freetype2",),
+    "libfontconfig1": ("fontconfig",),
+    "libglib2.0-0": ("glib2",),
+    "libgtk-3-0": ("gtk3",),
+    "libnss3": ("nss",),
+    "libcurl4": ("curl",),
+    "libdbus-1-3": ("dbus",),
+    "libudev1": ("systemd-libs",),
+    "libdrm2": ("libdrm",),
+    "libxext6": ("libxext",),
+    "libxi6": ("libxi",),
+    "libxrender1": ("libxrender",),
+    "libxtst6": ("libxtst",),
+    "libatk1.0-0": ("atk",),
+    "libcairo2": ("cairo",),
+    "libpango-1.0-0": ("pango",),
+}
+
+RUN_TIMEOUT_SECONDS = 10
+MAX_COMMAND_OUTPUT = 2 * 1024 * 1024
+
+
+@dataclass(frozen=True)
+class HostInventory:
+    distribution: str
+    architecture: str
+    package_manager: str | None
+    installed_packages: tuple[tuple[str, str], ...]
+    inventory_complete: bool
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class DependencyEvidence:
+    package: str
+    alternatives: tuple[str, ...]
+    status: str
+    installed_candidates: tuple[str, ...] = ()
+    missing_candidates: tuple[str, ...] = ()
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class StrategyReport:
+    strategy: str
+    evidence_level: str
+    reasons: tuple[str, ...]
+    satisfied: tuple[str, ...]
+    missing: tuple[str, ...]
+    conflicting: tuple[str, ...]
+    unknown: tuple[str, ...]
+    required_actions: tuple[str, ...]
+    host_mutations: bool
+    limitations: tuple[str, ...]
+    dependencies: tuple[DependencyEvidence, ...] = ()
+
+
+def _run_readonly(
+    command: list[str],
+    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> subprocess.CompletedProcess[str]:
+    result = runner(
+        command,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=RUN_TIMEOUT_SECONDS,
+    )
+    if len(result.stdout) + len(result.stderr) > MAX_COMMAND_OUTPUT:
+        raise RuntimeError("Host inventory command output exceeded the safety limit")
+    return result
+
+
+def collect_host_inventory(
+    *,
+    os_release: dict[str, str] | None = None,
+    architecture: str | None = None,
+    which: Callable[[str], str | None] = shutil.which,
+    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> HostInventory:
+    """Collect installed package names/versions without refreshing repositories."""
+    release = os_release or {}
+    distro = release.get("ID", "unknown").lower()
+    arch = architecture or platform.machine()
+    warnings: list[str] = []
+    manager: str | None = None
+    packages: dict[str, str] = {}
+    complete = False
+
+    if distro in {"arch", "manjaro", "endeavouros", "omarchy"} and which("pacman"):
+        manager = "pacman"
+        command = [which("pacman") or "pacman", "-Q"]
+        try:
+            result = _run_readonly(command, runner)
+            if result.returncode == 0:
+                for line in result.stdout.splitlines():
+                    fields = line.split()
+                    if len(fields) >= 2:
+                        packages[fields[0]] = fields[1]
+                complete = True
+            else:
+                warnings.append(result.stderr.strip() or "pacman inventory query failed")
+        except (OSError, subprocess.TimeoutExpired, RuntimeError) as exc:
+            warnings.append(f"pacman inventory unavailable: {exc}")
+    elif distro in {"debian", "ubuntu", "linuxmint", "pop"} and which("dpkg-query"):
+        manager = "dpkg-query"
+        command = [which("dpkg-query") or "dpkg-query", "-W", "-f=${binary:Package}\t${Version}\n"]
+        try:
+            result = _run_readonly(command, runner)
+            if result.returncode == 0:
+                for line in result.stdout.splitlines():
+                    fields = line.split("\t", 1)
+                    if len(fields) == 2 and fields[1] not in {"", "<none>"}:
+                        packages[fields[0]] = fields[1]
+                complete = True
+            else:
+                warnings.append(result.stderr.strip() or "dpkg-query inventory failed")
+        except (OSError, subprocess.TimeoutExpired, RuntimeError) as exc:
+            warnings.append(f"dpkg-query inventory unavailable: {exc}")
+    else:
+        warnings.append("No supported read-only host package inventory is available")
+
+    return HostInventory(
+        distro, arch, manager, tuple(sorted(packages.items())), complete, tuple(warnings)
+    )
+
+
+def _dependency_evidence(
+    dependency: Dependency,
+    installed: dict[str, str],
+    inventory_complete: bool,
+    package_manager: str | None,
+) -> DependencyEvidence:
+    candidates = DEBIAN_TO_HOST.get(dependency.package, ())
+    if not candidates:
+        return DependencyEvidence(
+            dependency.package, (), "unknown", reason="No maintained host-package mapping exists"
+        )
+
+    installed_candidates = tuple(candidate for candidate in candidates if candidate in installed)
+    missing_candidates = tuple(candidate for candidate in candidates if candidate not in installed)
+    if not inventory_complete:
+        return DependencyEvidence(
+            dependency.package, candidates, "unknown",
+            installed_candidates, missing_candidates,
+            "Host package inventory is incomplete; installed state cannot be established",
+        )
+    if installed_candidates:
+        versions = ", ".join(f"{name}={installed[name]}" for name in installed_candidates)
+        qualifier = (
+            " Version constraint requires Debian version comparison, which is not inferred."
+            if dependency.version else ""
+        )
+        return DependencyEvidence(
+            dependency.package, candidates, "unknown", installed_candidates, missing_candidates,
+            f"Candidate package(s) present ({versions}); mapping is heuristic, not ABI proof."
+            + qualifier,
+        )
+    return DependencyEvidence(
+        dependency.package, candidates, "missing", (), missing_candidates,
+        f"No mapped candidate is installed according to {package_manager or 'host inventory'}",
+    )
+
+
+def analyze_debian_dependencies(
+    package: DebianPackage, inventory: HostInventory
+) -> StrategyReport:
+    """Analyze package metadata without installing, executing, or refreshing anything."""
+    host_aliases = {
+        "x86_64": {"amd64", "x86_64"},
+        "amd64": {"amd64", "x86_64"},
+        "aarch64": {"arm64", "aarch64"},
+        "arm64": {"arm64", "aarch64"},
+        "i686": {"i386", "i486", "i586", "i686"},
+        "i386": {"i386", "i486", "i586", "i686"},
+    }
+    host_arch = inventory.architecture.lower()
+    arch_ok = package.architecture == "all" or package.architecture.lower() in host_aliases.get(
+        host_arch, {host_arch}
+    )
+    if not arch_ok:
+        return StrategyReport(
+            "blocked", "high",
+            (f"Package architecture {package.architecture} does not match host {host_arch}.",),
+            (), (), (), (), (), False,
+            ("A userspace container does not provide cross-architecture emulation.",),
+        )
+
+    installed = dict(inventory.installed_packages)
+    evidence: list[DependencyEvidence] = []
+    for group in package.pre_depends + package.depends:
+        # Alternatives are OR semantics. Record all candidates; a present mapped candidate
+        # remains unknown because Debian/host package equivalence is not guaranteed.
+        options = [
+            _dependency_evidence(item, installed, inventory.inventory_complete, inventory.package_manager)
+            for item in group
+        ]
+        if any(item.status == "unknown" for item in options):
+            selected = next(item for item in options if item.status == "unknown")
+        elif any(item.status == "missing" for item in options):
+            selected = DependencyEvidence(
+                " | ".join(item.package for item in options),
+                tuple(candidate for item in options for candidate in item.alternatives),
+                "missing",
+                missing_candidates=tuple(
+                    candidate for item in options for candidate in item.missing_candidates
+                ),
+                reason="No mapped alternative is installed",
+            )
+        else:
+            selected = options[0]
+        evidence.append(selected)
+
+    missing = tuple(item.package for item in evidence if item.status == "missing")
+    unknown = tuple(item.package for item in evidence if item.status == "unknown")
+    satisfied: tuple[str, ...] = ()
+    conflicts = tuple(
+        dependency.package
+        for group in package.conflicts + package.breaks
+        for dependency in group
+    )
+    limitations = [
+        "Package-name mappings are candidate hints; they do not prove ABI or version compatibility.",
+        "The .deb payload was not unpacked or executed, so its ELF requirements are not known.",
+        "APT satisfiability inside Debian has not been tested; container installation remains conditional.",
+        "Kernel modules, host drivers, GPU access, system services and hardware integration are outside userspace dependency resolution.",
+    ]
+    if not inventory.inventory_complete:
+        limitations.append("Host package inventory is incomplete.")
+    if conflicts:
+        limitations.append("Declared Conflicts/Breaks are reported but not fully evaluated against host packages.")
+
+    if not package.depends and not package.pre_depends:
+        strategy = "unknown"
+        level = "low"
+        reasons = ("No Depends/Pre-Depends are declared, but package payload requirements remain uninspected.",)
+        actions = ("Inspect package payload metadata before selecting a native execution strategy.",)
+    elif missing:
+        strategy = "container"
+        level = "conditional"
+        reasons = (
+            "One or more mapped host dependency candidates are absent.",
+            "A Debian userspace is the preferred candidate because APT can resolve Debian package dependencies.",
+        )
+        actions = ("Create or reuse a rootless Debian environment, then let APT validate dependencies during an approved install.",)
+    else:
+        strategy = "unknown"
+        level = "low"
+        reasons = (
+            "Mapped candidates may be installed, but package-name equivalence does not prove compatible versions or ABI.",
+            "The application payload has not been inspected for ELF interpreter and shared-library requirements.",
+        )
+        actions = ("Inspect payload ELF requirements and verify library ABI/version compatibility before native execution.",)
+
+    if conflicts:
+        reasons += ("The package declares Conflicts/Breaks; host conflict satisfiability is not established.",)
+    return StrategyReport(
+        strategy, level, reasons, satisfied, missing, conflicts, unknown, actions, False,
+        tuple(limitations), tuple(evidence),
+    )
+
+
+def analyze_elf_strategy(
+    path: str | Path,
+    *,
+    host_architecture: str | None = None,
+    inspector: Callable[[str | Path], ElfInfo] = inspect_elf,
+) -> StrategyReport:
+    """Select a strategy from conservative ELF metadata evidence."""
+    info = inspector(path)
+    host = (host_architecture or platform.machine()).lower()
+    aliases = {
+        "x86_64": {"x86_64", "amd64"}, "amd64": {"x86_64", "amd64"},
+        "aarch64": {"aarch64", "arm64"}, "arm64": {"aarch64", "arm64"},
+        "i686": {"x86", "i386"}, "i386": {"x86", "i386"},
+    }
+    machine_alias = {"x86_64": "x86_64", "AArch64": "aarch64", "x86": "i386"}.get(info.machine, "")
+    if machine_alias and machine_alias not in aliases.get(host, {host}):
+        return StrategyReport(
+            "blocked", "high", (f"ELF architecture {info.machine} does not match host {host}.",),
+            (), (), (), (), (), False,
+            ("A Debian userspace container does not emulate another CPU architecture.",),
+        )
+    if info.interpreter and not Path(info.interpreter).exists():
+        return StrategyReport(
+            "container", "conditional",
+            (f"Required ELF interpreter is absent: {info.interpreter}.",),
+            (), (info.interpreter,), (), (), ("Test the binary in a compatible userspace.",), False,
+            ("A container can provide a userspace interpreter only when CPU architecture and kernel interfaces match.",),
+        )
+    if info.missing:
+        return StrategyReport(
+            "container", "conditional",
+            ("One or more required shared-library names are absent from the host linker cache.",),
+            (), info.missing, (), (), ("Test required libraries in an isolated compatible userspace.",), False,
+            ("Library cache absence is not proof that no compatible library exists in a nonstandard path.",),
+        )
+    if not info.readelf_available or info.warnings:
+        return StrategyReport(
+            "unknown", "low",
+            ("ELF dependency evidence is incomplete; native execution cannot be confirmed.",),
+            (), (), (), ("ELF dependency/interpreter evidence incomplete",), (),
+            False, tuple(info.warnings) or ("readelf inspection is unavailable.",),
+        )
+    return StrategyReport(
+        "native", "high",
+        ("ELF architecture, interpreter and declared shared-library requirements appear available.",),
+        info.needed, (), (), (), (), False,
+        ("Runtime behavior, symbol-version compatibility and optional dlopen dependencies are not guaranteed.",),
+    )
+
+
+def strategy_dict(report: StrategyReport) -> dict[str, object]:
+    return asdict(report)
