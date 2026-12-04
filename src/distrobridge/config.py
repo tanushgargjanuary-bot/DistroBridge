@@ -20,5 +20,5 @@ def load_config(path: Path | None = None) -> dict[str, object]:
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"Cannot read DistroBridge config {target}: {exc}") from exc
     if not isinstance(data, dict):
-        raise ValueError("DistroBridge config must contain a JSON object")
+        raise TypeError("DistroBridge config must contain a JSON object")
     return data
