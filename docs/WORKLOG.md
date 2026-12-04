@@ -46,4 +46,5 @@
 - **Goal:** Provide a safe, reproducible command for validating the real Arch/Omarchy host instead of treating Arch container CI as host proof.
 - **Changes:** Add `./scripts/acceptance.sh --arch-host` and a gated host integration test that validates Arch-family `/etc/os-release` identity and the live `pacman -Q` inventory.
 - **Safety:** The inventory query is read-only. The general acceptance harness only creates/removes its existing temporary user-install prefix; this mode does not install packages, refresh repositories, create containers or modify desktop integration.
-- **Validation:** Pending CI. Actual Omarchy execution remains pending until run on the user's host.
+- **Validation:** Ruff, pytest on Python 3.10–3.13, Arch userspace CI with live pacman inventory, and Debian/Fedora rootless Podman CI passed.
+- **Result:** Merged as PR #29. Actual Omarchy execution remains pending until run on the user's host.
