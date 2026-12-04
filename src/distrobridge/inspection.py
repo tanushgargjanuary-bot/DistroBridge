@@ -139,7 +139,8 @@ def _expand_needed_path(value: str, origin: Path) -> str | None:
     """Expand supported dynamic tokens in a slash-containing DT_NEEDED pathname."""
     if "/" not in value:
         return None
-    expanded = value.replace("${ORIGIN}", str(origin)).replace("$ORIGIN", str(origin))
+    origin_directory = str(origin.resolve())
+    expanded = value.replace("${ORIGIN}", origin_directory).replace("$ORIGIN", origin_directory)
     if "$" in expanded or not Path(expanded).is_absolute():
         return None
     return expanded
