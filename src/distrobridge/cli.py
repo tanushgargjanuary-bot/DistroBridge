@@ -177,11 +177,17 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(host_info(), indent=2))
 
         elif args.command == "doctor":
-            for name in ("java", "readelf", "pacman", "apt-get", "podman", "docker", "distrobox"):
-                print(f"{name:12} {shutil.which(name) or 'not found'}")
-            engine = detect_container_engine()
-            detail = f"{engine.kind} {engine.version}" if engine else "not available"
-            print(f"{'rootless engine':16} {detail}")
+            if args.json:
+                print(json.dumps({
+                    "host": host_info(),
+                    "findings": [finding_dict(item) for item in diagnose_registry()],
+                }, indent=2))
+            else:
+                for name in ("java", "readelf", "pacman", "apt-get", "podman", "docker", "distrobox"):
+                    print(f"{name:12} {shutil.which(name) or 'not found'}")
+                engine = detect_container_engine()
+                detail = f"{engine.kind} {engine.version}" if engine else "not available"
+                print(f"{'rootless engine':16} {detail}")
 
         elif args.command == "detect":
             print(json.dumps(asdict(detect_file(args.path)), indent=2))
