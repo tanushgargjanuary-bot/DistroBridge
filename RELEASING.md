@@ -1,0 +1,28 @@
+# Release process
+
+## Version policy
+
+- `0.x`: interfaces and compatibility behavior may change between minor releases.
+- `1.0.0`: only after the v1.0 acceptance criteria below are met.
+- Use semantic versioning after 1.0. Tag releases as `vX.Y.Z` and keep `pyproject.toml` and `src/distrobridge/__init__.py` aligned.
+
+## Release checklist
+
+- [ ] CI passes on Python 3.10–3.13 (Ruff, tests, wheel build).
+- [ ] User install and uninstall smoke tests pass.
+- [ ] Release wheel and source distribution build successfully.
+- [ ] SHA-256 checksums are generated.
+- [ ] README commands and supported-platform claims match tested behavior.
+- [ ] Known limitations and security boundaries are published.
+- [ ] Rootless Podman smoke test passes on a real Linux host.
+- [ ] At least one Arch-based host and one Debian/Ubuntu host are tested manually.
+- [ ] No unresolved critical/high-severity security issues.
+- [ ] Release notes describe breaking changes and migration steps.
+
+## Publishing
+
+Push a version tag such as `v0.8.0` after merging the matching version bump. The tagged-release workflow builds wheel and source archives, generates checksums, and publishes a GitHub Release. The workflow does not run privileged container tests.
+
+## Current release gate
+
+DistroBridge is not yet a v1.0 release. Container GUI/audio forwarding, real-host integration on multiple distributions, and deeper compatibility validation remain incomplete. Rootless containers share the host kernel and are not a complete sandbox.
