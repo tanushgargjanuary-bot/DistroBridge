@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -68,8 +69,11 @@ def _validate_icon(path: Path) -> None:
             if stream.read(8) != b"\x89PNG\r\n\x1a\n":
                 raise ValueError("Icon file does not contain a valid PNG signature")
         return
+    raw = path.read_text(encoding="utf-8")
+    if "<!DOCTYPE" in raw.upper() or "<!ENTITY" in raw.upper():
+        raise ValueError("SVG icons must not declare document types or entities")
     try:
-        root = ET.parse(path).getroot()
+        root = ET.fromstring(raw)
     except ET.ParseError as exc:
         raise ValueError(f"Invalid SVG icon: {exc}") from exc
     if root.tag.rsplit("}", 1)[-1].lower() != "svg":
@@ -81,8 +85,10 @@ def _validate_icon(path: Path) -> None:
         for key, value in element.attrib.items():
             if key.rsplit("}", 1)[-1].lower() in {"href", "src"} and value and not value.startswith("#"):
                 raise ValueError("SVG icons must not reference external resources")
-            if key.rsplit("}", 1)[-1].lower() == "style" and "url(" in value.lower() and "url(#" not in value.lower():
+            if re.search(r"url\\(\\s*(?!#)", value, re.IGNORECASE):
                 raise ValueError("SVG icons must not load external style resources")
+        if element.text and ("@import" in element.text.lower() or re.search(r"url\\(\\s*(?!#)", element.text, re.IGNORECASE)):
+            raise ValueError("SVG icons must not load external style resources")
 
 
 def _copy_icon(source: str | None, destination: Path) -> str | None:
@@ -107,6 +113,8 @@ def _copy_icon(source: str | None, destination: Path) -> str | None:
     ):
         raise PermissionError(f"Icon ownership marker does not match: {target}")
     if target.exists():
+        if not target.is_file():
+            raise ValueError(f"Managed icon path is not a regular file: {target}")
         if not owner_file.is_file():
             raise FileExistsError(f"Refusing to overwrite an icon not owned by DistroBridge: {target}")
         if target.resolve() == resolved:
