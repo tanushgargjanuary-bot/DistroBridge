@@ -189,7 +189,7 @@ def test_zstd_control_archive_timeout_kills_decoder(tmp_path, monkeypatch):
     decoder_dir = tmp_path / "bin"
     decoder_dir.mkdir()
     decoder = decoder_dir / "zstd"
-    decoder.write_text("#!/bin/sh\\nsleep 2\\ncat\\n")
+    decoder.write_text("#!/bin/sh\\n/bin/sleep 2\\n/bin/cat\\n")
     decoder.chmod(0o755)
     monkeypatch.setenv("PATH", str(decoder_dir))
     monkeypatch.setattr(debian, "ZSTD_TIMEOUT_SECONDS", 0.02)
