@@ -24,10 +24,14 @@ from distrobridge.rpm import inspect_rpm
     reason="Set DISTROBRIDGE_REAL_FEDORA_TESTS=1 to run real Fedora container tests",
 )
 def test_real_rootless_fedora_build_inspect_install_and_execute_rpm(monkeypatch):
+    xdg_home = tempfile.TemporaryDirectory(prefix="distrobridge-xdg-")
+    monkeypatch.setenv("XDG_DATA_HOME", xdg_home.name)
     engine = detect_container_engine()
     if engine is None:
+        xdg_home.cleanup()
         pytest.fail("Real Fedora testing requested but no rootless container engine is available")
     if engine.kind != "podman":
+        xdg_home.cleanup()
         pytest.skip("Fedora environments currently require rootless Podman")
 
     name = f"fedora-smoke-{uuid.uuid4().hex[:10]}"
@@ -99,23 +103,23 @@ def test_real_rootless_fedora_build_inspect_install_and_execute_rpm(monkeypatch)
                 remove_application,
             )
 
-            with tempfile.TemporaryDirectory(prefix="distrobridge-registry-") as xdg_home:
-                monkeypatch.setenv("XDG_DATA_HOME", xdg_home)
-                app = register_container(
-                    "rpm-smoke", "RPM Smoke", name, candidates[0],
-                )
-                assert app.environment_family == "fedora"
-                installed_app = install_app_desktop(app.app_id)
-                desktop_path = Path(installed_app.desktop_entry or "")
-                assert desktop_path.is_file()
-                launcher = desktop_path.parent.parent / "launchers" / app.app_id
-                assert launcher.is_file()
-                launched = subprocess.run(
-                    [str(launcher)], capture_output=True, text=True, timeout=60, check=False,
-                )
-                assert launched.returncode == 0, launched.stderr
-                remove_application(app.app_id)
-                assert not desktop_path.exists()
+            app_id = f"rpm-smoke-{uuid.uuid4().hex[:8]}"
+            app = register_container(
+                app_id, "RPM Smoke", name, candidates[0],
+            )
+            assert app.environment_family == "fedora"
+            installed_app = install_app_desktop(app.app_id)
+            desktop_path = Path(installed_app.desktop_entry or "")
+            assert desktop_path.is_file()
+            launcher = desktop_path.parent.parent / "launchers" / app.app_id
+            assert launcher.is_file()
+            launched = subprocess.run(
+                [str(launcher)], capture_output=True, text=True, timeout=60, check=False,
+            )
+            assert launched.returncode == 0, launched.stderr
+            remove_application(app.app_id)
+            assert not desktop_path.exists()
     finally:
         if environment is not None:
             remove_fedora_environment(engine, name, approved=True)
+        xdg_home.cleanup()
