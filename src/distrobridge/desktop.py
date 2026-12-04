@@ -6,6 +6,7 @@ import shlex
 import shutil
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from distrobridge.registry import Application, data_home
@@ -61,6 +62,27 @@ def _exec_argument(value: str) -> str:
     return f'"{escaped}"'
 
 
+def _validate_icon(path: Path) -> None:
+    if path.suffix.lower() == ".png":
+        with path.open("rb") as stream:
+            if stream.read(8) != b"\\x89PNG\\r\\n\\x1a\\n":
+                raise ValueError("Icon file does not contain a valid PNG signature")
+        return
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError as exc:
+        raise ValueError(f"Invalid SVG icon: {exc}") from exc
+    if root.tag.rsplit("}", 1)[-1].lower() != "svg":
+        raise ValueError("SVG icon must have an svg root element")
+    for element in root.iter():
+        tag = element.tag.rsplit("}", 1)[-1].lower()
+        if tag in {"script", "foreignobject"}:
+            raise ValueError("SVG icons must not contain scripts or foreign content")
+        for key, value in element.attrib.items():
+            if key.rsplit("}", 1)[-1].lower() in {"href", "src"} and value and not value.startswith("#"):
+                raise ValueError("SVG icons must not reference external resources")
+
+
 def _copy_icon(source: str | None, destination: Path) -> str | None:
     if source is None:
         return None
@@ -72,7 +94,10 @@ def _copy_icon(source: str | None, destination: Path) -> str | None:
         raise ValueError("Icon must be a regular PNG or SVG file")
     if resolved.stat().st_size > 8 * 1024 * 1024:
         raise ValueError("Icon exceeds the 8 MiB size limit")
+    _validate_icon(resolved)
     target = destination.with_suffix(resolved.suffix.lower())
+    if target.exists() and target.resolve() == resolved:
+        return str(target)
     if target.exists() and target.is_symlink():
         raise ValueError(f"Refusing to replace symlinked icon: {target}")
     fd, temporary = tempfile.mkstemp(prefix=f".{target.name}-", dir=target.parent)
