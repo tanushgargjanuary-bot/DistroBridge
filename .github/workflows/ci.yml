@@ -76,3 +76,7 @@ jobs:
         env:
           DISTROBRIDGE_REAL_FEDORA_TESTS: "1"
         run: pytest -q tests/test_real_fedora_integration.py
+      - name: Run Fedora session socket mount test
+        env:
+          DISTROBRIDGE_REAL_FEDORA_SESSION_TESTS: "1"
+        run: pytest -q tests/test_real_fedora_session.py
