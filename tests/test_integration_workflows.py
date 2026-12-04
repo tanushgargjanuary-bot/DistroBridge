@@ -4,8 +4,8 @@ import json
 import zipfile
 from pathlib import Path
 
-from distrobridge.cli import main
 from distrobridge import apps
+from distrobridge.cli import main
 
 
 def _jar(path: Path) -> Path:
