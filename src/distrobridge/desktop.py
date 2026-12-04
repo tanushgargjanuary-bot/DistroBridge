@@ -1,0 +1,159 @@
+"""Safe XDG desktop-entry and launcher-wrapper management."""
+from __future__ import annotations
+
+import os
+import shlex
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+from distrobridge.registry import Application, data_home
+
+
+def _managed_dirs() -> tuple[Path, Path, Path]:
+    root = data_home() / "distrobridge"
+    applications = data_home() / "applications"
+    icons = root / "icons"
+    launchers = root / "launchers"
+    for directory in (root, applications, icons, launchers):
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if directory.is_symlink() or not directory.is_dir():
+            raise ValueError(f"Unsafe DistroBridge desktop integration directory: {directory}")
+    return applications, icons, launchers
+
+
+def _atomic_write(path: Path, content: str, mode: int) -> None:
+    if path.exists() and path.is_symlink():
+        raise ValueError(f"Refusing to replace symlink: {path}")
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+
+
+def _desktop_value(value: str) -> str:
+    return (
+        value.replace("\\", "\\\\")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\t", "\\t")
+    )
+
+
+def _exec_argument(value: str) -> str:
+    escaped = (
+        value.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("`", "\\`")
+        .replace("$", "\\$")
+        .replace("%", "%%")
+    )
+    return f'"{escaped}"'
+
+
+def _copy_icon(source: str | None, destination: Path) -> str | None:
+    if source is None:
+        return None
+    original = Path(source).expanduser()
+    if original.is_symlink():
+        raise ValueError("Icon source must not be a symbolic link")
+    resolved = original.resolve(strict=True)
+    if not resolved.is_file() or resolved.suffix.lower() not in {".png", ".svg"}:
+        raise ValueError("Icon must be a regular PNG or SVG file")
+    if resolved.stat().st_size > 8 * 1024 * 1024:
+        raise ValueError("Icon exceeds the 8 MiB size limit")
+    target = destination.with_suffix(resolved.suffix.lower())
+    if target.exists() and target.is_symlink():
+        raise ValueError(f"Refusing to replace symlinked icon: {target}")
+    fd, temporary = tempfile.mkstemp(prefix=f".{target.name}-", dir=target.parent)
+    try:
+        with os.fdopen(fd, "wb") as output, resolved.open("rb") as input_file:
+            shutil.copyfileobj(input_file, output, length=64 * 1024)
+            output.flush()
+            os.fsync(output.fileno())
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, target)
+    finally:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+    return str(target)
+
+
+def install_desktop_entry(
+    app: Application,
+    *,
+    launcher_python: str | None = None,
+    icon_source: str | None = None,
+) -> tuple[str, str | None]:
+    applications, icons, launchers = _managed_dirs()
+    desktop_path = applications / f"{app.app_id}.desktop"
+    wrapper_path = launchers / app.app_id
+    if desktop_path.exists():
+        if desktop_path.is_symlink() or "X-DistroBridge-Managed=true" not in desktop_path.read_text(encoding="utf-8"):
+            raise FileExistsError(f"Refusing to overwrite an unrelated desktop entry: {desktop_path}")
+    if wrapper_path.exists():
+        if wrapper_path.is_symlink() or "# X-DistroBridge-Managed=true" not in wrapper_path.read_text(encoding="utf-8"):
+            raise FileExistsError(f"Refusing to overwrite an unrelated launcher: {wrapper_path}")
+
+    python_executable = str(Path(launcher_python or sys.executable).resolve(strict=True))
+    module_root = str(Path(__file__).resolve().parent.parent)
+    wrapper = (
+        "#!/bin/sh\n"
+        "# X-DistroBridge-Managed=true\n"
+        f"export PYTHONPATH={shlex.quote(module_root)}${{PYTHONPATH:+\":$PYTHONPATH\"}}\n"
+        f"exec {shlex.quote(python_executable)} -m distrobridge apps launch "
+        f"{shlex.quote(app.app_id)} \"$@\"\n"
+    )
+    _atomic_write(wrapper_path, wrapper, 0o755)
+    icon_path = _copy_icon(icon_source, icons / app.app_id)
+    fields = [
+        "[Desktop Entry]",
+        "Type=Application",
+        f"Name={_desktop_value(app.name)}",
+        f"Exec={_exec_argument(str(wrapper_path))}",
+        f"Terminal={'true' if app.terminal else 'false'}",
+        "Categories=Utility;",
+        "X-DistroBridge-Managed=true",
+        f"X-DistroBridge-Id={app.app_id}",
+    ]
+    if icon_path:
+        fields.append(f"Icon={_desktop_value(icon_path)}")
+    _atomic_write(desktop_path, "\n".join(fields) + "\n", 0o644)
+    return str(desktop_path), icon_path
+
+
+def remove_desktop_entry(app: Application) -> None:
+    applications, icons, launchers = _managed_dirs()
+    desktop_path = applications / f"{app.app_id}.desktop"
+    wrapper_path = launchers / app.app_id
+    if desktop_path.exists():
+        if desktop_path.is_symlink() or "X-DistroBridge-Managed=true" not in desktop_path.read_text(encoding="utf-8"):
+            raise PermissionError(f"Refusing to remove a desktop entry not owned by DistroBridge: {desktop_path}")
+        desktop_path.unlink()
+    if wrapper_path.exists():
+        if wrapper_path.is_symlink() or "# X-DistroBridge-Managed=true" not in wrapper_path.read_text(encoding="utf-8"):
+            raise PermissionError(f"Refusing to remove a launcher not owned by DistroBridge: {wrapper_path}")
+        wrapper_path.unlink()
+    if app.icon_path:
+        icon_path = Path(app.icon_path)
+        expected_parent = icons.resolve()
+        if icon_path.parent.resolve() != expected_parent or icon_path.name not in {
+            f"{app.app_id}.png", f"{app.app_id}.svg"
+        }:
+            raise PermissionError("Registered icon path is outside the DistroBridge icon directory")
+        if icon_path.exists():
+            if icon_path.is_symlink():
+                raise PermissionError("Refusing to remove a symlinked icon")
+            icon_path.unlink()
