@@ -105,7 +105,7 @@ def _copy_icon(source: str | None, destination: Path) -> str | None:
         if not owner_file.is_file():
             raise FileExistsError(f"Refusing to overwrite an icon not owned by DistroBridge: {target}")
         owner = owner_file.read_text(encoding="utf-8")
-        if owner != f"X-DistroBridge-Managed=true\\nX-DistroBridge-Id={destination.name}\\n":
+        if owner != f"X-DistroBridge-Managed=true\nX-DistroBridge-Id={destination.name}\n":
             raise PermissionError(f"Icon ownership marker does not match: {target}")
         if target.resolve() == resolved:
             return str(target)
@@ -208,7 +208,7 @@ def remove_desktop_entry(app: Application) -> None:
             if not owner_file.is_file():
                 raise PermissionError("Refusing to remove an icon without DistroBridge ownership metadata")
             owner = owner_file.read_text(encoding="utf-8")
-            if owner != f"X-DistroBridge-Managed=true\\nX-DistroBridge-Id={app.app_id}\\n":
+            if owner != f"X-DistroBridge-Managed=true\nX-DistroBridge-Id={app.app_id}\n":
                 raise PermissionError("Icon ownership metadata does not match the application")
             icon_path.unlink()
             owner_file.unlink()
