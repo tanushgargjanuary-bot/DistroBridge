@@ -12,7 +12,7 @@ from pathlib import Path
 from distrobridge import __version__
 from distrobridge.detection import detect_file
 from distrobridge.engine import execute_plan, plan_execution
-from distrobridge.inspection import inspect_elf, inspect_jar, as_dict
+from distrobridge.inspection import as_dict, inspect_elf, inspect_jar
 from distrobridge.runtimes import discover_java, runtime_dict
 from distrobridge.system import host_info
 
