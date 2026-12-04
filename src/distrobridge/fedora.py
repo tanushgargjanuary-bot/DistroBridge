@@ -62,7 +62,7 @@ def create_fedora_environment(
         "--pull=missing", "--security-opt=no-new-privileges", "--cap-drop=ALL",
         "--cap-add=CHOWN,DAC_OVERRIDE,FOWNER,FSETID,SETGID,SETUID",
         "--pids-limit=256", "--memory=2g", "--memory-swap=2g", "--cpus=2",
-        "--init", "--ipc=private", "--uts=private", "--network=bridge",
+        "--init", "--ipc=private", "--uts=private", "--network=slirp4netns",
         "--userns=keep-id", "--label", "io.distrobridge.family=fedora",
         "--entrypoint", "/usr/bin/sleep", image, "infinity",
     ]
