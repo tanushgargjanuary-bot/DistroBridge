@@ -4,7 +4,7 @@
 
 DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian package needs a Debian userspace, DistroBridge can use an isolated rootless container instead of modifying the host distribution.
 
-> **Status: early development.** Phase 4 adds evidence-based dependency analysis and explainable native/container/unknown strategy recommendations. Package-name mappings remain heuristic; full ABI and Debian version satisfiability are not claimed.
+> **Status: early development.** Phase 5 adds a persistent application registry, unified native/container launch dispatch, and safe XDG desktop integration. GUI/audio forwarding for container apps is not implemented.
 
 ## Capabilities
 
@@ -22,6 +22,9 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 - Persistent Debian stable-slim environments with explicit create/install/remove approval
 - Package installation and terminal application execution inside the container
 - Host package databases and libraries are not modified by Debian package installation
+- XDG application registry with atomic JSON persistence and schema validation
+- Unified native and rootless Debian-container application registration and launch commands
+- DistroBridge-owned desktop entries, launcher wrappers and validated PNG/SVG icon copies
 
 ## Requirements
 
@@ -73,6 +76,43 @@ Use --yes only when explicitly approving those actions. After installation, Dist
 ./bin/distrobridge run --environment debian-stable --command /usr/bin/example-app
 ~~~
 
+## Application management
+
+Register a native ELF, AppImage or JAR application:
+
+~~~bash
+./bin/distrobridge apps register --id example-app --name "Example App" --backend native --path ./Example.AppImage
+./bin/distrobridge apps list
+./bin/distrobridge apps show example-app
+~~~
+
+Register an application already installed inside a Debian environment:
+
+~~~bash
+./bin/distrobridge apps register --id debian-tool --name "Debian Tool" --backend container --environment debian-stable --executable /usr/bin/example-tool --terminal
+~~~
+
+Create a desktop launcher. DistroBridge asks before writing to the user's applications menu:
+
+~~~bash
+./bin/distrobridge apps desktop-install example-app
+~~~
+
+Launch directly or from the desktop menu. Arguments after `--` are passed without shell interpolation:
+
+~~~bash
+./bin/distrobridge apps launch example-app -- --verbose "two words"
+~~~
+
+Remove a desktop entry or registration. The application artifact and container are preserved:
+
+~~~bash
+./bin/distrobridge apps desktop-remove example-app
+./bin/distrobridge apps remove example-app
+~~~
+
+The registry is stored at `$XDG_DATA_HOME/distrobridge/apps.json` (default `~/.local/share/distrobridge/apps.json`). Desktop entries are written to `$XDG_DATA_HOME/applications`; DistroBridge-owned icons and launcher wrappers live under `$XDG_DATA_HOME/distrobridge`. Mutating desktop/removal commands request approval; `--yes` explicitly approves.
+
 Remove an environment and all packages/files stored inside it:
 
 ~~~bash
@@ -97,7 +137,9 @@ Containers are not a complete security boundary for hostile software. Do not run
 - ELF analysis resolves declared libraries through RPATH/RUNPATH, the linker cache and standard paths, and checks library ELF class/machine. It does not prove symbol-version compatibility, account for every runtime `dlopen` call, or reproduce the process `LD_LIBRARY_PATH` environment.
 - The control archive parser currently supports gzip, xz and bzip2 compression; zstd-compressed control archives are not yet supported.
 - The initial environment is Debian stable-slim; arbitrary distributions and cross-architecture emulation are not supported.
-- GUI applications need display/audio integration, which is intentionally not enabled automatically.
+- GUI applications in containers need display/audio forwarding, which is not implemented in this phase. Container desktop entries do not imply GUI compatibility.
+- Icons are supplied by the user in this phase; automatic icon extraction from Debian package payloads is not implemented.
+- The application registry and desktop integration are user-scoped. Removing an app registration does not uninstall its package or delete its application artifact.
 - Applications that need kernel modules, host drivers, privileged services, or special hardware access may not work in a container.
 - The environment uses bridge networking for package installation and runtime.
 - Application executable discovery is heuristic. Confirm the correct path before running it.
@@ -118,7 +160,7 @@ Development dependencies are optional and are not runtime dependencies.
 2. Native application support (JAR, AppImage, ELF)
 3. Debian compatibility engine
 4. Intelligent dependency resolution and cross-distribution package mapping — current
-5. Desktop integration and application registry
+5. Desktop integration and application registry — current
 6. Diagnostics and repair
 7. Security, integration testing and hardening
 8. v1.0 release
