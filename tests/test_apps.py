@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from pathlib import Path
+import pytest
 
 from distrobridge import apps
+from distrobridge.containers import ContainerEngine
 from distrobridge.registry import Application
 
 
@@ -106,7 +107,7 @@ def test_fedora_container_launch_uses_fedora_backend(monkeypatch):
 
 
 def test_container_registration_detects_fedora_from_owned_environment(monkeypatch):
-    engine = object()
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
     monkeypatch.setattr(apps, "detect_container_engine", lambda: engine)
 
     def inspect(engine_arg, container, template):
@@ -124,7 +125,8 @@ def test_container_registration_detects_fedora_from_owned_environment(monkeypatc
 
 
 def test_container_registration_rejects_family_assertion_mismatch(monkeypatch):
-    monkeypatch.setattr(apps, "detect_container_engine", lambda: object())
+    engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: engine)
     monkeypatch.setattr(
         apps, "_inspect",
         lambda engine, container, template: (
