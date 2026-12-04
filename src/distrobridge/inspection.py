@@ -14,6 +14,7 @@ MAX_JAR_ENTRIES = 100_000
 MAX_JAR_MANIFEST_SIZE = 1024 * 1024
 MAX_ELF_VERSION_OUTPUT = 2 * 1024 * 1024
 MAX_VERSIONED_LIBRARIES = 128
+MAX_ELF_NOTE_OUTPUT = 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,8 @@ class ElfInfo:
     version_missing: tuple[tuple[str, str], ...] = ()
     version_unknown: tuple[str, ...] = ()
     version_checked: bool = True
+    isa_level: str | None = None
+    isa_checked: bool = False
 
 
 @dataclass(frozen=True)
@@ -114,6 +117,12 @@ def parse_elf_version_definitions(output: str) -> set[str]:
     return definitions
 
 
+
+def parse_x86_isa_requirement(output: str) -> str | None:
+    """Return the GNU property x86-64 ISA level required by an ELF file."""
+    match = re.search(r"x86 ISA needed:\s*(x86-64-v[2-4])\b", output, re.IGNORECASE)
+    return match.group(1).lower() if match else None
+
 def inspect_elf(path: str | Path) -> ElfInfo:
     target = Path(path).expanduser()
     with target.open("rb") as stream:
@@ -138,6 +147,8 @@ def inspect_elf(path: str | Path) -> ElfInfo:
     version_missing: list[tuple[str, str]] = []
     version_unknown: list[str] = []
     version_checked = True
+    isa_level: str | None = None
+    isa_checked = False
     static = True
     warnings: list[str] = []
     readelf = shutil.which("readelf")
@@ -230,6 +241,20 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                 missing = tuple(unresolved)
         elif result is not None:
             warnings.append("readelf could not fully inspect program headers/dynamic section")
+        if result is not None and result.returncode == 0:
+            try:
+                note_result = subprocess.run(
+                    [readelf, "-n", str(target)],
+                    capture_output=True, text=True, check=False, timeout=10,
+                )
+            except subprocess.TimeoutExpired:
+                note_result = None
+            if (note_result is None or note_result.returncode != 0
+                    or len(note_result.stdout) + len(note_result.stderr) > MAX_ELF_NOTE_OUTPUT):
+                warnings.append("ELF GNU property notes could not be inspected")
+            else:
+                isa_level = parse_x86_isa_requirement(note_result.stdout)
+                isa_checked = True
         if result is not None and result.returncode == 0 and needed and resolved:
             try:
                 version_result = subprocess.run(
@@ -287,7 +312,7 @@ def inspect_elf(path: str | Path) -> ElfInfo:
         32 if elf_class == 1 else 64, endian, _elf_machine(machine), interpreter,
         needed, static, bool(readelf), elf_type, missing, tuple(warnings),
         rpath, runpath, tuple(resolved), tuple(incompatible),
-        tuple(version_missing), tuple(version_unknown), version_checked,
+        tuple(version_missing), tuple(version_unknown), version_checked, isa_level, isa_checked,
     )
 
 

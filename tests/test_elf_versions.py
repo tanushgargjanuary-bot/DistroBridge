@@ -120,3 +120,51 @@ Version needs section '.gnu.version_r' contains 1 entries:
 Version symbols section '.gnu.version' contains 1 entries:
 """
     assert parse_elf_version_requirements(output) == {"liboptional.so.1": ()}
+
+
+def test_parse_x86_isa_requirement():
+    from distrobridge.inspection import parse_x86_isa_requirement
+    assert parse_x86_isa_requirement("Properties: x86 ISA needed: x86-64-v3") == "x86-64-v3"
+    assert parse_x86_isa_requirement("Properties: x86 ISA needed: x86-64-v4") == "x86-64-v4"
+    assert parse_x86_isa_requirement("GNU_PROPERTY_X86_FEATURE_1_AND") is None
+
+
+def test_x86_isa_requirement_blocks_unsupported_host_even_in_container():
+    from distrobridge.dependency_resolution import X86_64_ISA_FLAGS
+    required = X86_64_ISA_FLAGS["x86-64-v3"]
+    report = analyze_elf_strategy(
+        "/tmp/example", host_architecture="x86_64",
+        inspector=lambda _: _elf(isa_level="x86-64-v3"),
+        cpu_flags=required - {"avx2"},
+    )
+    assert report.strategy == "blocked"
+    assert report.missing == ("x86-64-v3",)
+    assert "Containers share the host CPU" in report.limitations[0]
+
+
+def test_x86_isa_requirement_passes_with_required_host_flags():
+    from distrobridge.dependency_resolution import X86_64_ISA_FLAGS
+    report = analyze_elf_strategy(
+        "/tmp/example", host_architecture="x86_64",
+        inspector=lambda _: _elf(isa_level="x86-64-v2"),
+        cpu_flags=set(X86_64_ISA_FLAGS["x86-64-v2"]),
+    )
+    assert report.strategy == "native"
+
+
+def test_cpu_flags_reader(tmp_path):
+    from distrobridge.dependency_resolution import read_host_cpu_flags
+    cpuinfo = tmp_path / "cpuinfo"
+    cpuinfo.write_text("processor : 0\nflags : sse4_2 avx avx2\n")
+    assert read_host_cpu_flags(cpuinfo) == {"sse4_2", "avx", "avx2"}
+    assert read_host_cpu_flags(tmp_path / "missing") is None
+
+
+def test_cpu_flags_reader_uses_intersection_for_heterogeneous_hosts(tmp_path):
+    from distrobridge.dependency_resolution import read_host_cpu_flags
+    cpuinfo = tmp_path / "cpuinfo"
+    cpuinfo.write_text(
+        "processor : 0\nflags : sse4_2 avx avx2\n"
+        "processor : 1\nflags : sse4_2 avx\n"
+    )
+    assert read_host_cpu_flags(cpuinfo) == {"sse4_2", "avx"}
