@@ -121,7 +121,9 @@ def test_rpm_architecture_analysis_is_conservative(tmp_path: Path):
     assert analyze_rpm_architecture(package, "aarch64")["architecture_compatible"] is False
 
 
-def test_rpm_backend_selection_is_fedora():
+def test_rpm_backend_selection_is_fedora(tmp_path: Path):
     from distrobridge.backends import select_backend
 
-    assert select_backend("sample.rpm").backend == "fedora-container"
+    path = tmp_path / "sample.rpm"
+    _rpm(path)
+    assert select_backend(path).backend == "fedora-container"
