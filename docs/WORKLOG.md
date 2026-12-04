@@ -48,3 +48,13 @@
 - **Safety:** The inventory query is read-only. The general acceptance harness only creates/removes its existing temporary user-install prefix; this mode does not install packages, refresh repositories, create containers or modify desktop integration.
 - **Validation:** Ruff, pytest on Python 3.10–3.13, Arch userspace CI with live pacman inventory, and Debian/Fedora rootless Podman CI passed.
 - **Result:** Merged as PR #29. Actual Omarchy execution remains pending until run on the user's host.
+
+
+## 2026-12-04 — Omarchy host acceptance and project handoff
+
+- **Goal:** Stop feature expansion, reconcile documentation with the actual repository and prepare a clean handoff for another maintainer or coding agent.
+- **Host evidence:** Omarchy 4.5.0, kernel 7.2.15-4-omarchy, x86_64, Python 3.14.8. Host detection was correct and `doctor --json` returned no findings.
+- **Validation:** Full suite 219 passed / 17 skipped; separately gated Arch/Omarchy host test 1 passed; user install, launch, reinstall and uninstall passed; acceptance harness reported PASS.
+- **CI evidence:** Implementation baseline main commit `b7d0d1375ab2d1edb4b7e8f95f0f8cb69c909bc8` passed CI run [#47327129324](https://github.com/tanushgargjanuary-bot/DistroBridge/actions/runs/47327129324).
+- **Scope boundary:** This does not validate Podman lifecycle on the maintainer host, Fedora/Debian host acceptance, real Wayland/PipeWire protocol connections or arbitrary application compatibility.
+- **Handoff:** Added agent instructions, a development guide and an agent handoff document; reconciled project state, compatibility evidence, README, changelog and release gates. No feature work is implied by this documentation pass.
