@@ -109,3 +109,65 @@ def test_parent_runpath_is_not_inherited_for_transitive_dependencies(tmp_path, m
     assert ("libroot.so", str(root_lib)) in info.resolved
     assert not info.transitive_resolved
     assert any("libnested.so" in item for item in info.transitive_missing)
+
+
+def test_absolute_slash_needed_path_is_resolved_without_search_fallback(tmp_path, monkeypatch):
+    app = tmp_path / "app"
+    library = tmp_path / "bundle" / "libdemo.so"
+    fallback = tmp_path / "fallback" / "libdemo.so"
+    for path in (app, library, fallback):
+        _write_elf(path)
+    output = (
+        " Type: DYN (Position-Independent Executable file)\\n"
+        f" 0x0000000000000001 (NEEDED) Shared library: [{library}]\\n"
+        f" 0x000000000000000f (RPATH) Library rpath: [{fallback.parent}]\\n"
+    )
+    info = _inspect_with_readelf(monkeypatch, app, {"root": output})
+    assert info.resolved == ((str(library), str(library)),)
+    assert not info.missing
+
+
+def test_relative_slash_needed_path_stays_unknown(tmp_path, monkeypatch):
+    app = tmp_path / "app"
+    library = tmp_path / "bundle" / "libdemo.so"
+    _write_elf(app)
+    _write_elf(library)
+    output = (
+        " Type: DYN (Position-Independent Executable file)\\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [bundle/libdemo.so]\\n"
+    )
+    info = _inspect_with_readelf(monkeypatch, app, {"root": output})
+    assert not info.resolved
+    assert not info.missing
+    assert any("runtime working directory" in warning for warning in info.warnings)
+
+    from distrobridge.dependency_resolution import analyze_elf_strategy
+
+    report = analyze_elf_strategy(app, inspector=lambda _: info)
+    assert report.strategy == "unknown"
+    direct_check = next(check for check in report.checks if check.name == "direct_libraries")
+    assert direct_check.status == "unknown"
+
+
+def test_relative_slash_transitive_needed_path_stays_unknown(tmp_path, monkeypatch):
+    app = tmp_path / "app"
+    root_lib = tmp_path / "bundle" / "libroot.so"
+    nested_lib = root_lib.parent / "nested" / "libnested.so"
+    for path in (app, root_lib, nested_lib):
+        _write_elf(path)
+    root_output = (
+        " Type: DYN (Position-Independent Executable file)\\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [libroot.so]\\n"
+        f" 0x000000000000000f (RPATH) Library rpath: [{root_lib.parent}]\\n"
+    )
+    nested_output = (
+        " 0x0000000000000001 (NEEDED) Shared library: [nested/libnested.so]\\n"
+    )
+    info = _inspect_with_readelf(
+        monkeypatch,
+        app,
+        {"root": root_output, str(root_lib): nested_output},
+    )
+    assert not info.transitive_resolved
+    assert not info.transitive_missing
+    assert any("runtime working directory" in item for item in info.transitive_unknown)
