@@ -98,10 +98,17 @@ def _copy_icon(source: str | None, destination: Path) -> str | None:
         raise ValueError("Icon exceeds the 8 MiB size limit")
     _validate_icon(resolved)
     target = destination.with_suffix(resolved.suffix.lower())
-    if target.exists() and target.resolve() == resolved:
-        return str(target)
-    if target.is_symlink():
-        raise ValueError(f"Refusing to replace symlinked icon: {target}")
+    owner_file = target.with_suffix(target.suffix + ".owner")
+    if target.is_symlink() or owner_file.is_symlink():
+        raise ValueError(f"Refusing to replace symlinked icon asset: {target}")
+    if target.exists():
+        if not owner_file.is_file():
+            raise FileExistsError(f"Refusing to overwrite an icon not owned by DistroBridge: {target}")
+        owner = owner_file.read_text(encoding="utf-8")
+        if owner != f"X-DistroBridge-Managed=true\\nX-DistroBridge-Id={destination.name}\\n":
+            raise PermissionError(f"Icon ownership marker does not match: {target}")
+        if target.resolve() == resolved:
+            return str(target)
     fd, temporary = tempfile.mkstemp(prefix=f".{target.name}-", dir=target.parent)
     try:
         with os.fdopen(fd, "wb") as output, resolved.open("rb") as input_file:
@@ -115,6 +122,7 @@ def _copy_icon(source: str | None, destination: Path) -> str | None:
             os.unlink(temporary)
         except FileNotFoundError:
             pass
+    _atomic_write(owner_file, f"X-DistroBridge-Managed=true\\nX-DistroBridge-Id={destination.name}\\n", 0o600)
     return str(target)
 
 
@@ -193,7 +201,14 @@ def remove_desktop_entry(app: Application) -> None:
             f"{app.app_id}.png", f"{app.app_id}.svg"
         }:
             raise PermissionError("Registered icon path is outside the DistroBridge icon directory")
-        if icon_path.is_symlink():
-            raise PermissionError("Refusing to remove a symlinked icon")
+        owner_file = icon_path.with_suffix(icon_path.suffix + ".owner")
+        if icon_path.is_symlink() or owner_file.is_symlink():
+            raise PermissionError("Refusing to remove a symlinked icon asset")
         if icon_path.exists():
+            if not owner_file.is_file():
+                raise PermissionError("Refusing to remove an icon without DistroBridge ownership metadata")
+            owner = owner_file.read_text(encoding="utf-8")
+            if owner != f"X-DistroBridge-Managed=true\\nX-DistroBridge-Id={app.app_id}\\n":
+                raise PermissionError("Icon ownership metadata does not match the application")
             icon_path.unlink()
+            owner_file.unlink()
