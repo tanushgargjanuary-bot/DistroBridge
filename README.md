@@ -4,7 +4,7 @@
 
 DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian package needs a Debian userspace, DistroBridge can use an isolated rootless container instead of modifying the host distribution.
 
-> **Status: early development.** Phase 7 adds container resource controls, rootless enforcement, process-output streaming, integration tests and a security policy. GUI/audio forwarding for container apps is not implemented.
+> **Status: v0.8.0 preview.** Core inspection, Debian-container workflows, application registration, diagnostics and user-level installation are implemented. Container GUI/audio forwarding and multi-distribution live acceptance remain incomplete; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
 
 ## Capabilities
 
@@ -28,6 +28,20 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 - Structured application diagnostics and approval-gated desktop-entry repair
 - Rootless engine enforcement, CPU/memory/PID limits and isolated IPC/UTS namespaces
 - CI wheel-build validation and optional real-container smoke testing
+
+## Install for the current user
+
+From a source checkout:
+
+~~~bash
+sh ./install.sh
+~/.local/bin/distrobridge --version
+~/.local/bin/distrobridge doctor
+~~~
+
+The installer copies the standard-library-only application to `~/.local`; it does not use pip, a virtual environment, or sudo. Add `~/.local/bin` to `PATH` if needed. To remove it, run `sh ./uninstall.sh` from the same source checkout. For a custom prefix, set `DISTROBRIDGE_PREFIX` for both commands.
+
+You can also run directly from a checkout with `./bin/distrobridge`.
 
 ## Requirements
 
