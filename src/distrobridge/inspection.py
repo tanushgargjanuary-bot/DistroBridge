@@ -15,6 +15,9 @@ MAX_JAR_MANIFEST_SIZE = 1024 * 1024
 MAX_ELF_VERSION_OUTPUT = 2 * 1024 * 1024
 MAX_VERSIONED_LIBRARIES = 128
 MAX_ELF_NOTE_OUTPUT = 1024 * 1024
+MAX_ELF_DYNAMIC_OUTPUT = 1024 * 1024
+MAX_ELF_DEPENDENCY_DEPTH = 8
+MAX_ELF_DEPENDENCY_NODES = 256
 
 
 @dataclass(frozen=True)
@@ -38,6 +41,10 @@ class ElfInfo:
     version_checked: bool = True
     isa_level: str | None = None
     isa_checked: bool = False
+    transitive_resolved: tuple[tuple[str, str, str], ...] = ()
+    transitive_missing: tuple[str, ...] = ()
+    transitive_incompatible: tuple[tuple[str, str], ...] = ()
+    transitive_unknown: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -146,6 +153,10 @@ def inspect_elf(path: str | Path) -> ElfInfo:
     incompatible: list[tuple[str, str]] = []
     version_missing: list[tuple[str, str]] = []
     version_unknown: list[str] = []
+    transitive_resolved: list[tuple[str, str, str]] = []
+    transitive_missing: list[str] = []
+    transitive_incompatible: list[tuple[str, str]] = []
+    transitive_unknown: list[str] = []
     version_checked = True
     isa_level: str | None = None
     isa_checked = False
@@ -239,6 +250,95 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                         unresolved.append(name)
                         incompatible.extend((name, candidate) for candidate in wrong_architecture)
                 missing = tuple(unresolved)
+
+                # Walk the declared DT_NEEDED graph without loading any target library.
+                # Every node and readelf invocation is bounded; cycles are deduplicated.
+                queue: list[tuple[str, int]] = [
+                    (library_path, 1) for _, library_path in resolved
+                ]
+                visited: set[str] = set()
+                while queue:
+                    parent_path, depth = queue.pop(0)
+                    try:
+                        canonical_parent = str(Path(parent_path).resolve(strict=True))
+                    except OSError:
+                        transitive_unknown.append(parent_path)
+                        continue
+                    if canonical_parent in visited:
+                        continue
+                    visited.add(canonical_parent)
+                    if len(visited) > MAX_ELF_DEPENDENCY_NODES:
+                        transitive_unknown.append("dependency graph node limit reached")
+                        break
+                    if depth > MAX_ELF_DEPENDENCY_DEPTH:
+                        transitive_unknown.append(f"dependency depth limit reached at {parent_path}")
+                        continue
+                    try:
+                        dynamic = subprocess.run(
+                            [readelf, "-d", parent_path],
+                            capture_output=True, text=True, check=False, timeout=10,
+                        )
+                    except (subprocess.TimeoutExpired, OSError):
+                        transitive_unknown.append(parent_path)
+                        continue
+                    if (dynamic.returncode != 0
+                            or len(dynamic.stdout) + len(dynamic.stderr) > MAX_ELF_DYNAMIC_OUTPUT):
+                        transitive_unknown.append(parent_path)
+                        continue
+                    nested_needed = tuple(dict.fromkeys(
+                        re.findall(r"Shared library: \[([^\]]+)\]", dynamic.stdout)
+                    ))
+                    rpath_match_nested = re.search(
+                        r"\(RPATH\).*?Library rpath: \[([^\]]*)\]", dynamic.stdout
+                    )
+                    runpath_match_nested = re.search(
+                        r"\(RUNPATH\).*?Library runpath: \[([^\]]*)\]", dynamic.stdout
+                    )
+                    unresolved_token = False
+                    def nested_dirs(match, parent=parent_path):
+                        nonlocal unresolved_token
+                        result_dirs = []
+                        for raw_dir in (match.group(1).split(":") if match else []):
+                            if not raw_dir:
+                                continue
+                            expanded = raw_dir.replace("${ORIGIN}", str(Path(parent).parent)).replace(
+                                "$ORIGIN", str(Path(parent).parent)
+                            )
+                            if "$" in expanded:
+                                unresolved_token = True
+                                continue
+                            candidate_dir = Path(expanded)
+                            if not candidate_dir.is_absolute():
+                                candidate_dir = Path(parent).parent / candidate_dir
+                            result_dirs.append(candidate_dir)
+                        return result_dirs
+                    nested_rpath_dirs = nested_dirs(rpath_match_nested)
+                    nested_runpath_dirs = nested_dirs(runpath_match_nested)
+                    for dependency in nested_needed:
+                        candidates = (
+                            [str(directory / dependency) for directory in nested_rpath_dirs]
+                            + cache_paths.get(dependency, [])
+                            + [str(directory / dependency) for directory in nested_runpath_dirs]
+                            + [str(directory / dependency) for directory in standard_dirs]
+                        )
+                        selected = None
+                        wrong_arch = []
+                        for candidate in candidates:
+                            if not Path(candidate).is_file():
+                                continue
+                            if _library_matches_elf(candidate, elf_class, data, machine):
+                                selected = candidate
+                                break
+                            wrong_arch.append(candidate)
+                        if selected:
+                            transitive_resolved.append((parent_path, dependency, selected))
+                            queue.append((selected, depth + 1))
+                        elif wrong_arch:
+                            transitive_incompatible.extend((dependency, item) for item in wrong_arch)
+                        elif unresolved_token:
+                            transitive_unknown.append(f"{dependency} required by {parent_path}")
+                        else:
+                            transitive_missing.append(f"{dependency} required by {parent_path}")
         elif result is not None:
             warnings.append("readelf could not fully inspect program headers/dynamic section")
         if result is not None and result.returncode == 0:
@@ -313,6 +413,8 @@ def inspect_elf(path: str | Path) -> ElfInfo:
         needed, static, bool(readelf), elf_type, missing, tuple(warnings),
         rpath, runpath, tuple(resolved), tuple(incompatible),
         tuple(version_missing), tuple(version_unknown), version_checked, isa_level, isa_checked,
+        tuple(transitive_resolved), tuple(dict.fromkeys(transitive_missing)),
+        tuple(transitive_incompatible), tuple(dict.fromkeys(transitive_unknown)),
     )
 
 

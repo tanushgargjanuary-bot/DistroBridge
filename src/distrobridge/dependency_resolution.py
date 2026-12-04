@@ -306,7 +306,8 @@ def analyze_debian_dependencies(
                     missing_candidates=tuple(
                         candidate for item in options for candidate in item.missing_candidates
                     ),
-                    reason="No mapped alternative is installed",
+                    reason="No mapped alternative is installed: "
+                    + "; ".join(item.reason for item in options if item.reason),
                 )
         else:
             selected = options[0]
@@ -446,6 +447,30 @@ def analyze_elf_strategy(
             ("One or more required shared-library names are absent from the host linker cache.",),
             (), info.missing, (), (), ("Test required libraries in an isolated compatible userspace.",), False,
             ("Library cache absence is not proof that no compatible library exists in a nonstandard path.",),
+        )
+    if info.transitive_incompatible:
+        names = tuple(dict.fromkeys(name for name, _ in info.transitive_incompatible))
+        return StrategyReport(
+            "container", "conditional",
+            ("Transitive shared-library dependencies resolve only to incompatible ELF architectures.",),
+            (), names, (), (), ("Use a userspace with matching library architectures.",), False,
+            tuple(f"{name}: {path}" for name, path in info.transitive_incompatible)
+            + ("The dependency graph was inspected without loading libraries.",),
+        )
+    if info.transitive_missing:
+        return StrategyReport(
+            "container", "conditional",
+            ("One or more transitive shared-library dependencies are absent from the host search paths.",),
+            (), info.transitive_missing, (), (), ("Validate the complete dependency closure in an isolated compatible userspace.",),
+            False,
+            ("Transitive lookup approximates loader search paths; runtime environment variables and all loader rules are not reproduced.",),
+        )
+    if info.transitive_unknown:
+        return StrategyReport(
+            "unknown", "low",
+            ("The transitive shared-library dependency graph could not be fully inspected.",),
+            (), (), (), info.transitive_unknown, (), False,
+            ("A bounded readelf inspection failed or reached a dependency graph limit; native execution is not confirmed.",),
         )
     if info.version_unknown or not info.version_checked:
         return StrategyReport(
