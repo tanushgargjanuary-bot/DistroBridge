@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from distrobridge.app_diagnostics import (
-    diagnose_application, diagnose_registry, repair_plan,
+    diagnose_application,
+    diagnose_registry,
+    repair_plan,
 )
 from distrobridge.registry import Application
 
