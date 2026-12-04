@@ -1,8 +1,8 @@
 """Application registration, launch dispatch and removal workflows."""
 from __future__ import annotations
 
-from dataclasses import asdict, replace
 from collections.abc import Sequence
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from distrobridge.containers import (
