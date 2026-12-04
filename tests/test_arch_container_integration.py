@@ -5,18 +5,16 @@ from __future__ import annotations
 import os
 import shutil
 
-import pytest
 from distrobridge.dependency_resolution import collect_host_inventory
 from distrobridge.system import read_os_release
 
 
-pytestmark = pytest.mark.skipif(
-    os.environ.get("DISTROBRIDGE_ARCH_CONTAINER_TESTS") != "1",
-    reason="requires the dedicated Arch Linux userspace CI job",
-)
-
-
 def test_arch_os_release_and_pacman_inventory_are_live_and_read_only():
+    if os.environ.get("DISTROBRIDGE_ARCH_CONTAINER_TESTS") != "1":
+        import pytest
+
+        pytest.skip("requires the dedicated Arch Linux userspace CI job")
+
     release = read_os_release()
     assert release.get("ID", "").lower() == "arch"
     assert shutil.which("pacman")
