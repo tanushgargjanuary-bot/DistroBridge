@@ -82,3 +82,66 @@ def test_container_registration_cli_requires_and_accepts_approval(tmp_path, monk
     app = get_application("terminal-demo")
     assert app.backend == "container"
     assert app.terminal is True
+
+
+def test_fedora_container_launch_uses_fedora_backend(monkeypatch):
+    app = Application(
+        "fedora-demo", "Fedora Demo", "container",
+        environment="fedora-apps", environment_family="fedora",
+        executable="/usr/bin/demo",
+    )
+    engine = object()
+    captured = {}
+    monkeypatch.setattr(apps, "get_application", lambda _: app)
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: engine)
+
+    def run(engine_arg, container, executable, arguments, **kwargs):
+        captured.update(engine=engine_arg, container=container, executable=executable, kwargs=kwargs)
+        return 23
+
+    monkeypatch.setattr(apps, "run_fedora_application", run)
+    assert apps.launch_application("fedora-demo") == 23
+    assert captured["engine"] is engine
+    assert captured["executable"] == "/usr/bin/demo"
+
+
+def test_container_registration_detects_fedora_from_owned_environment(monkeypatch):
+    engine = object()
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: engine)
+
+    def inspect(engine_arg, container, template):
+        if template == "{{.Config.Image}}":
+            return "quay.io/fedora/fedora:45"
+        if "io.distrobridge.family" in template:
+            return "fedora"
+        return None
+
+    monkeypatch.setattr(apps, "_inspect", inspect)
+    app = apps.register_container(
+        "fedora-demo", "Fedora Demo", "fedora-apps", "/usr/bin/demo",
+    )
+    assert app.environment_family == "fedora"
+
+
+def test_container_registration_rejects_family_assertion_mismatch(monkeypatch):
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: object())
+    monkeypatch.setattr(
+        apps, "_inspect",
+        lambda engine, container, template: (
+            "quay.io/fedora/fedora:45" if template == "{{.Config.Image}}" else "fedora"
+        ),
+    )
+    with pytest.raises(ValueError, match="does not match"):
+        apps.register_container(
+            "fedora-demo", "Fedora Demo", "fedora-apps", "/usr/bin/demo",
+            environment_family="debian",
+        )
+
+
+def test_container_registration_requires_existing_environment(monkeypatch):
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: object())
+    monkeypatch.setattr(apps, "_inspect", lambda *args: None)
+    with pytest.raises(FileNotFoundError, match="No DistroBridge environment"):
+        apps.register_container(
+            "missing-demo", "Missing Demo", "missing", "/usr/bin/demo",
+        )
