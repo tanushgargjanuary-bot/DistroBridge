@@ -4,7 +4,7 @@
 
 DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian or RPM package needs its native userspace, DistroBridge can use an isolated rootless Debian or Fedora container instead of modifying the host distribution.
 
-> **Status: v0.10.0 preview.** Core inspection, Debian and Fedora container workflows, unified native/Debian/Fedora application registration, diagnostics, user-level installation, and opt-in Debian and Fedora Wayland/PipeWire forwarding are implemented. Real desktop protocol tests and multi-distribution host acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
+> **Status: v0.10.0 preview.** Core inspection, Debian and Fedora container workflows, unified native/Debian/Fedora application registration, diagnostics, user-level installation, and opt-in Debian and Fedora Wayland/PipeWire forwarding are implemented. An Omarchy 4.5.0 host acceptance run passed on 2026-12-04. Real rootless-container workflows on the maintainer host, Debian/Fedora host acceptance, and real Wayland/PipeWire protocol tests remain outstanding; see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) and [RELEASING.md](RELEASING.md) before treating this as v1.0.
 
 ## Architecture
 
@@ -226,7 +226,7 @@ Containers are not a complete security boundary for hostile software. Do not run
 
 - Dependency expressions are parsed. Debian version constraints are compared against installed versions on Debian-family hosts using dpkg ordering; this checks only the version relation, not ABI compatibility. Arch package versions are not compared with Debian constraints. Full dependency satisfiability remains delegated to APT.
 - ELF analysis resolves declared libraries through RPATH/RUNPATH, the linker cache and standard paths; checks library ELF class/machine and required non-weak symbol-version names against selected library definitions. It does not reproduce every loader search path, account for runtime `dlopen` calls, or reproduce the process `LD_LIBRARY_PATH` environment.
-- The control archive parser currently supports gzip, xz and bzip2 compression; zstd-compressed control archives are not yet supported.
+- The control archive parser supports gzip, xz, bzip2 and zstd-compressed control archives. Zstd support requires the host `zstd` executable; if it is unavailable, inspection reports the limitation rather than executing package content.
 - Debian stable-slim and Fedora 45 are the supported managed userspaces. Other distributions and cross-architecture emulation are not supported.
 - RPM inspection is bounded and read-only; Fedora installation is rootless-Podman-only. The RPM payload is copied into Fedora and installed by DNF; RPM maintainer scripts run inside that container, not on the host.
 - GUI/audio support is limited to opt-in Wayland and PipeWire socket forwarding for Debian and Fedora rootless Podman environments. X11, PulseAudio socket forwarding, DBus, portals, clipboard and GPU acceleration are unsupported. A working socket does not guarantee that an application's toolkit dependencies are installed.
@@ -276,19 +276,21 @@ This Debian desktop test requires rootless Podman, network access, Wayland and P
 
 ## Development
 
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the contributor workflow, module map, test commands and agent handoff guidance. Development dependencies are optional and are not runtime dependencies.
+
 ~~~bash
-python3 -m pip install -e '.[dev]'
-ruff check .
-pytest
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[dev]'
+PATH="$PWD/.venv/bin:$PATH" ./scripts/acceptance.sh
 ~~~
 
-Development dependencies are optional and are not runtime dependencies.
+The acceptance script automatically uses `.venv/bin` when that directory exists. The runtime CLI remains standard-library-only.
 
 ## Project status and roadmap
 
 Implemented milestones: foundation and CLI; native JAR/AppImage/ELF support; Debian and Fedora rootless-container workflows; RPM metadata inspection; evidence-based dependency analysis; application registry and desktop integration; diagnostics and repair; security hardening; and user-scoped installation/release automation.
 
-Remaining before v1.0: real Wayland/PipeWire protocol tests on a desktop host, manual acceptance on Arch/Omarchy, Debian/Ubuntu and Fedora, and validation of deeper runtime compatibility. See [RELEASING.md](RELEASING.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+Remaining before v1.0: real rootless-container acceptance on a maintainer host; manual Debian/Ubuntu and Fedora host acceptance; real Wayland/PipeWire protocol tests; real GUI/audio application smoke tests; and deeper runtime compatibility validation. Arch/Omarchy host inventory acceptance passed on 2026-12-04. See [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md), [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md), and [RELEASING.md](RELEASING.md).
 
 ## License
 

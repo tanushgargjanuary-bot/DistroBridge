@@ -29,6 +29,13 @@ case "${1-}" in
 esac
 
 cd "$ROOT"
+# Prefer the repository virtual environment when present so acceptance works
+# immediately after installing the documented development dependencies.
+if [ -d "$ROOT/.venv/bin" ]; then
+  PATH="$ROOT/.venv/bin:$PATH"
+  export PATH
+fi
+
 for tool in python3 pytest; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     printf 'Missing required tool: %s\n' "$tool" >&2

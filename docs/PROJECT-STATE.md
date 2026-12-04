@@ -1,35 +1,59 @@
 # DistroBridge project state
 
 **Product:** DistroBridge — cross-distribution Linux application compatibility manager  
-**Current release line:** 0.10.0 preview  
-**Default branch baseline:** `main` at `e14d82b5504b421ca7380676852707f096d23e08` after Phase 29  
-**Current work:** Manual Arch/Omarchy host acceptance
+**Release line:** `0.10.0` preview  
+**Status:** Feature work paused; repository stabilized for handoff  
+**Snapshot date:** 2026-12-04  
+**Implementation baseline:** `b7d0d1375ab2d1edb4b7e8f95f0f8cb69c909bc8`  
+**Open pull requests at snapshot:** None
+
+## Current verified state
+
+- Main-branch CI for the implementation baseline passed (GitHub Actions run [#47327129324](https://github.com/tanushgargjanuary-bot/DistroBridge/actions/runs/47327129324)).
+- Actual Omarchy host acceptance passed on 2026-12-04.
+- Host: Omarchy 4.5.0; kernel `7.2.15-4-omarchy`; architecture `x86_64`; Python `3.14.8`.
+- Host diagnostics identified Omarchy correctly and returned an empty findings list.
+- Full test suite: **219 passed, 17 skipped**. The separately gated Arch/Omarchy host integration test: **1 passed**.
+- User install, launch, reinstall and uninstall smoke checks passed.
+- No host package installation, repository refresh, privileged operation or container creation was part of the Arch/Omarchy acceptance run.
+
+See [COMPATIBILITY.md](COMPATIBILITY.md) for the evidence record and its limits.
 
 ## Implemented capabilities
 
-- Read-only Debian and RPM package metadata inspection.
-- Native, Debian userspace and Fedora userspace execution strategies with explicit mutation approvals.
-- ELF architecture, byte-order, ABI class, CPU ISA, interpreter, direct/transitive dependency and symbol-version preflight.
-- Bounded ELF dependency traversal with loader search-order, RPATH/RUNPATH inheritance and conservative `DT_NEEDED` pathname handling.
-- Rootless Debian and Fedora container workflows, registry, desktop integration and diagnostics.
-- Arch Linux userspace CI with live pacman inventory verification.
-- Explicit `--arch-host` acceptance mode for real Arch/Omarchy hosts; it queries pacman read-only and records no host mutation.
+- Read-only Debian `.deb` and RPM metadata inspection; no package payload extraction or maintainer-script execution on the host.
+- Native, Debian userspace and Fedora userspace strategy planning with `native`, `container`, `blocked` and `unknown` outcomes.
+- ELF architecture, byte-order, ABI class, GNU x86-64 ISA, interpreter, direct/transitive dependency and symbol-version preflight.
+- Bounded ELF dependency traversal with modeled RPATH/RUNPATH search behavior and supported `$ORIGIN` expansion.
+- Debian dependency parsing and Debian version ordering; Arch package versions are not compared to Debian version predicates.
+- Rootless Debian and Fedora container workflows, with APT/DNF installs inside managed userspaces and explicit mutation approval.
+- Unified application registry, native/Debian/Fedora launch routing, DistroBridge-owned desktop integration, diagnostics and limited repair.
+- Opt-in Wayland/PipeWire socket forwarding for Debian and Fedora rootless Podman environments.
+- User-scoped installer/uninstaller and CI release artifact workflow.
+- Arch userspace CI plus an explicit read-only Arch/Omarchy host acceptance mode.
 
-## Safety boundaries
+## Important limitations
 
-- Inspection does not execute applications, package scripts or target libraries; it does not use `ldd`.
-- Host package databases and libraries are not modified by compatibility analysis or container package installation.
-- Containers share the host kernel and CPU; they do not provide missing CPU features, drivers or cross-architecture emulation.
-- Incomplete or context-dependent evidence remains unknown.
-- Arch/Omarchy manual host acceptance and real desktop protocol acceptance remain outstanding.
+- Omarchy acceptance proves OS identification, read-only pacman inventory, general test suite and user install lifecycle. It does **not** prove rootless Podman operation, Fedora workflows, Wayland/PipeWire protocol forwarding or arbitrary third-party application compatibility on Omarchy.
+- Debian/Ubuntu and Fedora manual host acceptance are not recorded.
+- Real Wayland/PipeWire protocol tests and real GUI/audio application tests are not recorded.
+- Containers share the host kernel and CPU. They do not supply missing CPU features, kernel modules, drivers or cross-architecture emulation.
+- ELF metadata analysis approximates the dynamic loader; `dlopen`, all environment-dependent behavior and every loader rule are not modeled.
+- DistroBridge is a preview, not a v1.0 release or a hostile-code sandbox.
 
-## Current change
+## Next work, only if development resumes
 
-Phase 25 is merged and CI-validated: slash-containing `DT_NEEDED` entries are treated as pathnames; absolute paths are checked exactly and relative paths remain unknown when runtime working-directory context is unavailable. Phase 26 is merged and CI-validated: `$ORIGIN`/`${ORIGIN}` expansion is supported in slash-containing `DT_NEEDED` pathnames. Phase 27 is merged and CI-validated: ORIGIN expansion in root and transitive RPATH/RUNPATH entries is normalized to absolute declaring-object directories, including when the inspected executable path is relative. Phase 28 is CI-validated: the Arch Linux userspace job runs the full suite and verifies the live pacman database. The change also moves unsafe container working-directory validation ahead of all engine calls. Phase 29 adds an explicit `--arch-host` command for the actual host; it remains unrun until a maintainer executes it on Omarchy.
+1. Run `./scripts/acceptance.sh --real-container` on a trusted Omarchy host with rootless Podman or Docker. This may download an image and creates/removes temporary containers.
+2. Run `./scripts/acceptance.sh --real-fedora` on a host with rootless Podman and `slirp4netns`. This downloads Fedora 45, installs a test RPM inside a temporary container, runs it and removes the container.
+3. Run `./scripts/acceptance.sh --real-desktop` and `./scripts/acceptance.sh --real-fedora-desktop` only on a trusted active Wayland + PipeWire session; these expose selected session sockets to temporary containers and install test utilities there.
+4. Record Debian/Ubuntu and Fedora manual host results.
+5. Address only concrete failures or clearly evidenced compatibility gaps; avoid speculative feature expansion.
 
-## Next actions
+## Handoff reading order
 
-1. Run `./scripts/acceptance.sh --arch-host` on the actual Omarchy host and record exact results.
-2. Validate rootless Podman on the actual host, separately from disposable CI containers.
-3. Test real Wayland/PipeWire protocol forwarding on an active desktop session.
-4. Continue compatibility work only where metadata evidence supports a conservative decision.
+1. [Agent handoff](AGENT-HANDOFF.md) — current state, first actions and unresolved work.
+2. [Development guide](DEVELOPMENT.md) — setup, tests, module map and contribution workflow.
+3. [Architecture](ARCHITECTURE.md) — module boundaries and invariants.
+4. [Compatibility matrix](COMPATIBILITY.md) — what is and is not verified.
+5. [Security policy](../SECURITY.md) — threat model and safe behavior.
+6. [Release process](../RELEASING.md) — v1.0 and publishing gates.

@@ -5,6 +5,7 @@ All notable changes to DistroBridge are documented here.
 ## [Unreleased]
 
 ### Added
+- Support zstd-compressed Debian control archives through the optional host `zstd` executable.
 - Add explicit `--arch-host` acceptance mode for Arch/Omarchy identity and read-only pacman inventory validation.
 - Add dedicated Arch Linux userspace CI with live read-only pacman inventory verification.
 - Expand `$ORIGIN` and `${ORIGIN}` in slash-containing ELF `DT_NEEDED` pathnames relative to the declaring executable or shared object; unsupported tokens remain unknown.
@@ -23,6 +24,9 @@ All notable changes to DistroBridge are documented here.
 
 ### Fixed
 - Normalize `$ORIGIN` and `${ORIGIN}` to absolute declaring-object directories in root and transitive ELF RPATH/RUNPATH processing, including relative executable inputs.
+
+### Validation
+- Record successful manual Omarchy 4.5.0 host acceptance: 219 passed, 17 skipped, dedicated Arch/Omarchy host test passed, and user install lifecycle passed.
 
 ### Security
 - Fedora forwarding mounts only individually validated host sockets; the host runtime directory is never mounted.
