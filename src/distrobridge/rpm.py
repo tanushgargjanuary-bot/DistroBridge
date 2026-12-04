@@ -155,7 +155,7 @@ def inspect_rpm(path: str | Path) -> RpmPackage:
         lead = _read_exact(stream, LEAD_SIZE, "lead")
         if lead[:4] != RPM_MAGIC:
             raise ValueError("Invalid RPM lead signature")
-        if lead[4:6] != b"\x03\xed":
+        if lead[4:6] != b"\x03\x00":
             raise ValueError("Unsupported RPM lead version")
         signature = _read_header(stream)
         padding = (-stream.tell()) % 8
