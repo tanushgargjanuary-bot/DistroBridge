@@ -192,7 +192,7 @@ def test_create_environment_can_opt_in_to_individual_wayland_and_pipewire_socket
         if "inspect" in command:
             return subprocess.CompletedProcess(command, 1, "", "not found")
         if "exec" in command:
-            return subprocess.CompletedProcess(command, 0, "ID=debian\\n", "")
+            return subprocess.CompletedProcess(command, 0, "ID=debian\n", "")
         return subprocess.CompletedProcess(command, 0, "container-id", "")
 
     monkeypatch.setattr("distrobridge.containers._run", fake_run)
@@ -208,9 +208,13 @@ def test_create_environment_can_opt_in_to_individual_wayland_and_pipewire_socket
         assert "--tmpfs" in command
         assert str(runtime / "wayland-0") + f":/run/user/{os.getuid()}/wayland-0:rw" in command
         assert str(runtime / "pipewire-0") + f":/run/user/{os.getuid()}/pipewire-0:rw" in command
-        assert str(runtime) not in [
-            value.split(":", 1)[0] for value in command if value == "--volume"
+        volumes = [
+            command[index + 1]
+            for index, value in enumerate(command[:-1])
+            if value == "--volume"
         ]
+        assert len(volumes) == 2
+        assert str(runtime) not in volumes
         assert "io.distrobridge.session.wayland=true" in command
         assert "io.distrobridge.session.pipewire=true" in command
     finally:
