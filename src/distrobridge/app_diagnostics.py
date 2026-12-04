@@ -5,7 +5,8 @@ import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from distrobridge.containers import detect_container_engine, environment_container_name
+from distrobridge.containers import detect_container_engine, environment_container_name, _inspect
+from distrobridge.fedora import _assert_fedora, _container, _validate_fedora_engine
 from distrobridge.detection import detect_file
 from distrobridge.inspection import inspect_elf, inspect_jar
 from distrobridge.registry import Application, load_registry
@@ -197,6 +198,67 @@ def diagnose_application(app: Application) -> list[Finding]:
                 "CONTAINER_DIAGNOSTIC_FAILED", "warning", subject,
                 "The container environment could not be checked completely.",
                 (type(exc).__name__,), action="Check the container engine and retry.",
+            ))
+
+    elif app.backend == "fedora":
+        engine = detect_container_engine()
+        if engine is None:
+            findings.append(_finding(
+                "ROOTLESS_CONTAINER_ENGINE_MISSING", "error", subject,
+                "No supported rootless container engine is available for this Fedora application.",
+                (), action="Configure rootless Podman; Fedora applications do not support Docker.",
+            ))
+            return findings
+        try:
+            _validate_fedora_engine(engine)
+        except (PermissionError, ValueError) as exc:
+            findings.append(_finding(
+                "FEDORA_PODMAN_REQUIRED", "error", subject,
+                "Fedora applications require a rootless Podman engine.",
+                (engine.kind, str(exc)),
+                action="Configure rootless Podman; DistroBridge will not fall back to Docker or a rootful daemon.",
+            ))
+            return findings
+
+        container_name = environment_container_name(app.environment or "")
+        family = _inspect(
+            engine, container_name,
+            '{{index .Config.Labels "io.distrobridge.family"}}',
+        )
+        if family is None:
+            findings.append(_finding(
+                "FEDORA_ENVIRONMENT_MISSING", "error", subject,
+                "The registered Fedora environment does not exist or cannot be inspected.",
+                (container_name,),
+                action="Recreate the Fedora environment after confirming its previous data is no longer needed.",
+            ))
+            return findings
+        if family != "fedora":
+            findings.append(_finding(
+                "FEDORA_ENVIRONMENT_WRONG_FAMILY", "error", subject,
+                "The registered environment is not marked as a DistroBridge Fedora environment.",
+                (container_name, family),
+                action="Register the application against an existing DistroBridge Fedora environment.",
+            ))
+            return findings
+        try:
+            _assert_fedora(engine, container_name)
+            executable = _container(
+                engine, "exec", container_name, "test", "-x", app.executable or "", timeout=15,
+            )
+            if executable.returncode != 0:
+                findings.append(_finding(
+                    "FEDORA_EXECUTABLE_MISSING", "error", subject,
+                    "The registered executable is not present or executable in the Fedora environment.",
+                    (app.executable or "",),
+                    action="Install the application in this Fedora environment or correct the executable path.",
+                ))
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+            findings.append(_finding(
+                "FEDORA_DIAGNOSTIC_FAILED", "warning", subject,
+                "The Fedora environment could not be checked completely.",
+                (type(exc).__name__, str(exc)[:240]),
+                action="Check the rootless Podman environment and retry diagnostics.",
             ))
     return findings
 
