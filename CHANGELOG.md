@@ -2,6 +2,19 @@
 
 All notable changes to DistroBridge are documented here.
 
+## [Unreleased]
+
+### Added
+- Fedora applications can be registered in the existing XDG registry and launched through the unified `apps` commands.
+- Fedora applications use the same DistroBridge-owned desktop entries and launcher wrappers as native and Debian applications.
+- Read-only diagnostics validate Fedora environment ownership, rootless Podman availability, executable paths and container working directories.
+- RPM installation output now provides a direct unified application registration command.
+- Real Fedora CI integration covers RPM build, metadata inspection, DNF installation, unified registration, launch, desktop entry creation/removal and diagnostics.
+
+### Security
+- Fedora registration validates that the environment is DistroBridge-owned and the executable/working directory exists before recording the application.
+- Container working directories are checked inside their actual userspace, not incorrectly against host paths.
+
 ## [0.9.0] - 2026-12-04
 
 ### Added
@@ -12,7 +25,7 @@ All notable changes to DistroBridge are documented here.
 - Explicit `--real-fedora` maintainer acceptance mode.
 
 ### Limitations
-- Fedora GUI/audio forwarding and unified application registry integration are not yet supported.
+- Fedora GUI/audio forwarding remains unsupported.
 - Real Fedora host acceptance and arbitrary third-party RPM package acceptance remain pending.
 
 ## [0.8.0] - 2026-12-04
