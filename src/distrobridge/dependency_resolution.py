@@ -12,8 +12,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from distrobridge.debian import DebianPackage, Dependency
-from distrobridge.inspection import ElfInfo, inspect_elf
 from distrobridge.debian_versions import satisfies_debian_version
+from distrobridge.inspection import ElfInfo, inspect_elf
 
 # Debian package -> likely host package candidates. This is deliberately conservative.
 MAPPING_VERSION = "1.0"
