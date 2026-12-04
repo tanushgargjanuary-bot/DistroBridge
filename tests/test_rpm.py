@@ -111,3 +111,17 @@ def test_reject_rpm_with_missing_required_tags(tmp_path: Path):
     path.write_bytes(lead + _header([]) + _header([(1000, 6, "demo")]))
     with pytest.raises(ValueError, match="required tag"):
         inspect_rpm(path)
+
+
+def test_rpm_architecture_analysis_is_conservative(tmp_path: Path):
+    from distrobridge.compatibility import analyze_rpm_architecture
+
+    package = inspect_rpm(_rpm(tmp_path / "compat.rpm"))
+    assert analyze_rpm_architecture(package, "x86_64")["architecture_compatible"] is True
+    assert analyze_rpm_architecture(package, "aarch64")["architecture_compatible"] is False
+
+
+def test_rpm_backend_selection_is_fedora():
+    from distrobridge.backends import select_backend
+
+    assert select_backend("sample.rpm").backend == "fedora-container"
