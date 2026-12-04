@@ -2,6 +2,17 @@
 
 All notable changes to DistroBridge are documented here.
 
+## [0.11.0] - 2026-12-04
+
+### Added
+- Opt-in Wayland and PipeWire socket forwarding for rootless Fedora environments.
+- Fedora session socket ownership/inode validation, private runtime tmpfs, mapped UID 65534 and per-launch environment propagation.
+- Fedora application diagnostics for stale forwarded sockets.
+- Real Fedora dummy-socket CI coverage and an opt-in real desktop protocol test using `wayland-info` and `pw-cli`.
+
+### Security
+- Fedora forwarding mounts only explicitly requested Unix sockets; it does not expose the full host runtime directory, DBus, X11 or GPU devices.
+
 ## [0.10.0] - 2026-12-04
 
 ### Added
