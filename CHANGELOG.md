@@ -2,7 +2,7 @@
 
 All notable changes to DistroBridge are documented here.
 
-## [0.8.0] - Unreleased
+## [0.8.0] - 2026-12-04
 
 ### Added
 - User-scoped installation and uninstall scripts that do not require pip or a virtual environment.
