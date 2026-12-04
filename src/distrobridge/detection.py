@@ -25,7 +25,7 @@ def detect_file(path: str | Path) -> Detection:
         header = stream.read(64)
 
     if suffix == ".rpm":
-        valid = header.startswith(b"\\xed\\xab\\xee\\xdb")
+        valid = header.startswith(b"\xed\xab\xee\xdb")
         details = "RPM package" if valid else "Invalid RPM signature"
         return Detection("rpm" if valid else "unknown", "high" if valid else "low", details)
 
