@@ -136,13 +136,23 @@ def parse_x86_isa_requirement(output: str) -> str | None:
     return match.group(1).lower() if match else None
 
 
+def _expand_origin_tokens(value: str, origin: Path) -> str | None:
+    """Expand supported ORIGIN tokens using an absolute declaring-object directory."""
+    if "$ORIGIN" not in value:
+        return value
+    try:
+        origin_directory = str(origin.resolve())
+    except (OSError, RuntimeError):
+        return None
+    return value.replace("${ORIGIN}", origin_directory).replace("$ORIGIN", origin_directory)
+
+
 def _expand_needed_path(value: str, origin: Path) -> str | None:
     """Expand supported dynamic tokens in a slash-containing DT_NEEDED pathname."""
     if "/" not in value:
         return None
-    origin_directory = str(origin.resolve())
-    expanded = value.replace("${ORIGIN}", origin_directory).replace("$ORIGIN", origin_directory)
-    if "$" in expanded or not Path(expanded).is_absolute():
+    expanded = _expand_origin_tokens(value, origin)
+    if expanded is None or "$" in expanded or not Path(expanded).is_absolute():
         return None
     return expanded
 
@@ -226,8 +236,8 @@ def inspect_elf(path: str | Path) -> ElfInfo:
             def expand_search_paths(values: tuple[str, ...]) -> list[Path]:
                 paths: list[Path] = []
                 for raw_dir in values:
-                    expanded = raw_dir.replace("${ORIGIN}", str(target.parent)).replace("$ORIGIN", str(target.parent))
-                    if "$" in expanded:
+                    expanded = _expand_origin_tokens(raw_dir, target.parent)
+                    if expanded is None or "$" in expanded:
                         warnings.append(f"Unresolved ELF library path token: {raw_dir}")
                         continue
                     directory = Path(expanded)
@@ -376,10 +386,8 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                         for raw_dir in (match.group(1).split(":") if match else []):
                             if not raw_dir:
                                 continue
-                            expanded = raw_dir.replace("${ORIGIN}", str(Path(parent).parent)).replace(
-                                "$ORIGIN", str(Path(parent).parent)
-                            )
-                            if "$" in expanded:
+                            expanded = _expand_origin_tokens(raw_dir, Path(parent).parent)
+                            if expanded is None or "$" in expanded:
                                 unresolved_token = True
                                 continue
                             candidate_dir = Path(expanded)
