@@ -11,6 +11,15 @@ from pathlib import Path
 
 from distrobridge import __version__
 from distrobridge.backends import select_backend
+from distrobridge.apps import (
+    install_app_desktop,
+    launch_application,
+    list_applications,
+    register_container,
+    register_native,
+    remove_app_desktop,
+    remove_application,
+)
 from distrobridge.compatibility import analyze_debian_package, report_dict
 from distrobridge.containers import (
     create_environment,
@@ -71,6 +80,42 @@ def _parser() -> argparse.ArgumentParser:
     install.add_argument("--environment", default="debian-stable")
     install.add_argument("--image", default="docker.io/library/debian:stable-slim")
     install.add_argument("--yes", action="store_true", help="Approve container creation and package installation")
+
+    apps = sub.add_parser("apps", help="Manage registered applications and desktop launchers")
+    apps_sub = apps.add_subparsers(dest="apps_action", required=True)
+    apps_sub.add_parser("list", help="List registered applications")
+
+    app_show = apps_sub.add_parser("show", help="Show a registered application")
+    app_show.add_argument("app_id")
+
+    app_register = apps_sub.add_parser("register", help="Register a native or container application")
+    app_register.add_argument("--id", dest="app_id", required=True)
+    app_register.add_argument("--name", required=True)
+    app_register.add_argument("--backend", choices=("native", "container"), default="native")
+    app_register.add_argument("--path", help="Native ELF, AppImage or JAR artifact")
+    app_register.add_argument("--environment", help="Existing DistroBridge Debian environment")
+    app_register.add_argument("--executable", help="Executable path inside the container")
+    app_register.add_argument("--arg", dest="app_args", action="append", default=[])
+    app_register.add_argument("--working-directory")
+    app_register.add_argument("--icon", help="Optional local PNG or safe SVG icon")
+    app_register.add_argument("--terminal", action="store_true")
+
+    app_launch = apps_sub.add_parser("launch", help="Launch a registered application")
+    app_launch.add_argument("app_id")
+    app_launch.add_argument("app_args", nargs=argparse.REMAINDER)
+
+    app_remove = apps_sub.add_parser("remove", help="Remove registry entry and DistroBridge desktop assets")
+    app_remove.add_argument("app_id")
+    app_remove.add_argument("--yes", action="store_true")
+
+    desktop_install = apps_sub.add_parser("desktop-install", help="Create a desktop launcher")
+    desktop_install.add_argument("app_id")
+    desktop_install.add_argument("--icon")
+    desktop_install.add_argument("--yes", action="store_true")
+
+    desktop_remove = apps_sub.add_parser("desktop-remove", help="Remove a DistroBridge desktop launcher")
+    desktop_remove.add_argument("app_id")
+    desktop_remove.add_argument("--yes", action="store_true")
 
     sub.add_parser("environments", help="List DistroBridge-managed containers")
 
@@ -192,6 +237,60 @@ def main(argv: list[str] | None = None) -> int:
                     for value in values
                 ]
                 print("\n".join(lines) if lines else "No Java runtime found")
+
+        elif args.command == "apps":
+            if args.apps_action == "list":
+                print(json.dumps(list_applications(), indent=2))
+            elif args.apps_action == "show":
+                from dataclasses import asdict as _asdict
+                from distrobridge.registry import get_application
+                print(json.dumps(_asdict(get_application(args.app_id)), indent=2))
+            elif args.apps_action == "register":
+                if args.backend == "native":
+                    if not args.path:
+                        raise ValueError("Native registration requires --path")
+                    app = register_native(
+                        args.app_id, args.name, args.path,
+                        arguments=args.app_args,
+                        working_directory=args.working_directory,
+                        icon_path=args.icon,
+                        terminal=args.terminal,
+                    )
+                else:
+                    if not args.environment or not args.executable:
+                        raise ValueError("Container registration requires --environment and --executable")
+                    app = register_container(
+                        args.app_id, args.name, args.environment, args.executable,
+                        arguments=args.app_args,
+                        working_directory=args.working_directory,
+                        icon_path=args.icon,
+                        terminal=args.terminal,
+                    )
+                from dataclasses import asdict as _asdict
+                print(json.dumps(_asdict(app), indent=2))
+            elif args.apps_action == "launch":
+                app_args = args.app_args[1:] if args.app_args[:1] == ["--"] else args.app_args
+                return launch_application(args.app_id, app_args)
+            elif args.apps_action == "desktop-install":
+                message = f"Create a DistroBridge launcher for {args.app_id!r} in the user's applications menu?"
+                if not _approve(message, args.yes):
+                    return 1
+                from dataclasses import asdict as _asdict
+                app = install_app_desktop(args.app_id, args.icon)
+                print(json.dumps(_asdict(app), indent=2))
+            elif args.apps_action == "desktop-remove":
+                message = f"Remove DistroBridge's desktop entry, launcher wrapper and managed icon for {args.app_id!r}?"
+                if not _approve(message, args.yes):
+                    return 1
+                from dataclasses import asdict as _asdict
+                app = remove_app_desktop(args.app_id)
+                print(json.dumps(_asdict(app), indent=2))
+            elif args.apps_action == "remove":
+                message = f"Remove registry entry and DistroBridge-managed desktop assets for {args.app_id!r}? The application payload and container will be preserved."
+                if not _approve(message, args.yes):
+                    return 1
+                remove_application(args.app_id)
+                print(f"Removed application registration: {args.app_id}")
 
         elif args.command == "environments":
             environments = list_environments(_container_engine())
