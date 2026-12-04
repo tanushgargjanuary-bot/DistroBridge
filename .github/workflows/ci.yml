@@ -42,7 +42,7 @@ jobs:
 
   arch-userspace:
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    container: archlinux:base-devel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
