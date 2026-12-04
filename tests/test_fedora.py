@@ -49,6 +49,7 @@ def test_create_fedora_environment_uses_restricted_rootless_container(monkeypatc
     assert "io.distrobridge.family=fedora" in command
     assert DEFAULT_FEDORA_IMAGE in command
     assert result.image == DEFAULT_FEDORA_IMAGE
+    assert result.family == "fedora"
 
 
 def test_create_fedora_environment_rejects_unsafe_image(monkeypatch):
@@ -160,3 +161,11 @@ def test_fedora_run_rejects_docker_even_when_rootless(monkeypatch):
     docker = ContainerEngine("/usr/bin/docker", "docker", "27.0", True)
     with pytest.raises(PermissionError, match="Podman"):
         run_fedora_application(docker, "container", "/usr/bin/demo")
+
+
+def test_fedora_assertion_requires_ownership_label(monkeypatch):
+    from distrobridge.fedora import _assert_fedora
+
+    monkeypatch.setattr("distrobridge.fedora._inspect", lambda *args: "debian")
+    with pytest.raises(RuntimeError, match="DistroBridge Fedora"):
+        _assert_fedora(ENGINE, "container")
