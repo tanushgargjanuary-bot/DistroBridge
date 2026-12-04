@@ -284,3 +284,36 @@ def test_fedora_run_refuses_stale_session_before_execution(monkeypatch):
     )
     with pytest.raises(RuntimeError, match="session changed"):
         run_fedora_application(ENGINE, "container", "/usr/bin/demo")
+
+
+def test_fedora_cli_accepts_explicit_wayland_and_pipewire_flags():
+    from distrobridge.cli import _parser
+
+    args = _parser().parse_args([
+        "fedora", "create", "fedora-desktop", "--wayland", "--pipewire",
+    ])
+    assert args.fedora_action == "create"
+    assert args.wayland is True
+    assert args.pipewire is True
+
+
+def test_fedora_cli_creation_passes_only_requested_session_flags(monkeypatch, capsys):
+    from distrobridge import cli
+    from distrobridge.containers import Environment
+
+    captured = {}
+    monkeypatch.setattr(cli, "_container_engine", lambda: ENGINE)
+    monkeypatch.setattr(cli, "_approve", lambda *args: True)
+
+    def create(engine, name, image, **kwargs):
+        captured.update(engine=engine, name=name, image=image, kwargs=kwargs)
+        return Environment(name, "container", image, True, True, False, "fedora")
+
+    monkeypatch.setattr(cli, "create_fedora_environment", create)
+    assert cli.main([
+        "fedora", "create", "fedora-desktop", "--wayland", "--yes",
+    ]) == 0
+    assert captured["kwargs"] == {
+        "approved": True, "wayland": True, "pipewire": None,
+    }
+    assert '"wayland": true' in capsys.readouterr().out
