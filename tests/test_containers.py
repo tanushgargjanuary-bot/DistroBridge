@@ -213,8 +213,8 @@ def test_create_environment_can_opt_in_to_individual_wayland_and_pipewire_socket
             if value == "--mount"
         ]
         assert mounts == [
-            f"type=glob,src={runtime / 'wayland-0'},destination=/run/user/65534,rw=true",
-            f"type=glob,src={runtime / 'pipewire-0'},destination=/run/user/65534,rw=true",
+            f"type=glob,src={runtime / 'wayland-0'},destination=/run/user/65534",
+            f"type=glob,src={runtime / 'pipewire-0'},destination=/run/user/65534",
         ]
         assert all(str(runtime) not in value or value.startswith("type=glob,src=") for value in mounts)
         assert "io.distrobridge.session.wayland=true" in command
