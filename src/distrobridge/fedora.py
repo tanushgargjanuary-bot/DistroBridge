@@ -179,3 +179,23 @@ def remove_fedora_environment(
     result = _container(engine, "rm", "--force", container_name, timeout=60)
     if result.returncode != 0:
         raise RuntimeError(result.stderr.strip() or "Could not remove Fedora environment")
+
+
+def validate_fedora_executable(
+    engine: ContainerEngine, container_name: str, executable: str
+) -> None:
+    """Verify a Fedora application path exists and is executable, without running it."""
+    _validate_fedora_engine(engine)
+    if (
+        not executable.startswith(("/usr/bin/", "/usr/games/", "/opt/"))
+        or ".." in Path(executable).parts
+    ):
+        raise ValueError(
+            "Application executable must be an absolute path inside an allowed application directory"
+        )
+    _assert_fedora(engine, container_name)
+    result = _container(engine, "exec", container_name, "test", "-x", executable, timeout=15)
+    if result.returncode != 0:
+        raise FileNotFoundError(
+            f"Fedora executable is missing or not executable: {executable}"
+        )
