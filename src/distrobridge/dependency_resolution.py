@@ -384,12 +384,31 @@ def analyze_elf_strategy(
             (), incompatible_names, (), (), ("Find compatible libraries in a matching userspace.",), False,
             paths + ("A container may provide matching userspace libraries but cannot change CPU architecture.",),
         )
+    if info.version_missing:
+        missing_versions = tuple(
+            f"{library} requires {version}" for library, version in info.version_missing
+        )
+        return StrategyReport(
+            "container", "conditional",
+            ("Resolved shared libraries do not export every symbol version required by the application.",),
+            (), missing_versions, (), (), ("Test the application in a Debian userspace with matching library versions.",),
+            False,
+            ("Symbol-version requirements are checked against the selected host library paths; runtime loader search behavior may differ.",),
+        )
     if info.missing:
         return StrategyReport(
             "container", "conditional",
             ("One or more required shared-library names are absent from the host linker cache.",),
             (), info.missing, (), (), ("Test required libraries in an isolated compatible userspace.",), False,
             ("Library cache absence is not proof that no compatible library exists in a nonstandard path.",),
+        )
+    if info.version_unknown or not info.version_checked:
+        return StrategyReport(
+            "unknown", "low",
+            ("ELF symbol-version compatibility could not be fully verified.",),
+            (), (), (), info.version_unknown or ("ELF symbol-version evidence incomplete",), (),
+            False,
+            ("Missing version definitions are not treated as proven incompatibility when readelf evidence is incomplete.",),
         )
     if "Shared object file" in info.elf_type or info.elf_type.startswith("ET_REL"):
         return StrategyReport(

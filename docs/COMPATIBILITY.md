@@ -4,8 +4,6 @@ This document separates implemented code paths from environments that have actua
 
 ## Current evidence
 
-Debian `.deb` control metadata supports gzip, xz, bzip2 and zstd compression. Zstd requires the optional host `zstd` executable; decompression is bounded by a timeout and expanded-size limit.
-
 | Area | Automated evidence | Real-host evidence | Status |
 |---|---|---|---|
 | Python CLI | CI on Python 3.10–3.13, ubuntu-latest | Not equivalent to every distro | CI-covered |
@@ -48,6 +46,8 @@ Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman
 | Debian/Ubuntu | Not tested (CI runner is not a manual host acceptance) | — | — | Pending | — |
 
 ## Support boundaries
+
+ELF inspection compares each resolved dependency's required non-weak symbol-version names with the definitions exported by the selected host library file. A missing required version recommends a compatible userspace; incomplete `readelf` evidence remains unknown. This check does not prove symbol-level function compatibility or reproduce every dynamic-loader search rule.
 
 Debian version relations are evaluated with dpkg-compatible ordering only when the host inventory comes from `dpkg-query`. This verifies the declared version predicate, not binary ABI compatibility. Arch/pacman versions are never compared directly with Debian package versions.
 
