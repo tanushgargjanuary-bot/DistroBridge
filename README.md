@@ -4,7 +4,7 @@
 
 DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian or RPM package needs its native userspace, DistroBridge can use an isolated rootless Debian or Fedora container instead of modifying the host distribution.
 
-> **Status: v0.10.0 preview.** Core inspection, Debian and Fedora container workflows, unified native/Debian/Fedora application registration, diagnostics, user-level installation, and opt-in Debian Wayland/PipeWire forwarding are implemented. Real desktop protocol tests and multi-distribution host acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
+> **Status: v0.11.0 preview.** Core inspection, Debian and Fedora container workflows, unified native/Debian/Fedora application registration, diagnostics, user-level installation, and opt-in Debian Wayland/PipeWire forwarding are implemented. Real desktop protocol tests and multi-distribution host acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
 
 ## Capabilities
 
@@ -106,7 +106,7 @@ Optional Wayland and PipeWire forwarding must be selected when the environment i
 ./bin/distrobridge environment create debian-desktop --wayland --pipewire
 ~~~
 
-Use either flag independently if only display or audio access is needed. This requires an active session with XDG_RUNTIME_DIR and the requested Wayland/PipeWire socket. Forwarding is Podman-only. Existing environments cannot be retrofitted; remove and recreate them to change settings. X11, PulseAudio sockets, DBus, portals, clipboard and GPU acceleration are not supported. A session restart can invalidate socket mounts; recreate the environment if DistroBridge reports a stale socket.
+Use either flag independently if only display or audio access is needed. Fedora and Debian validate and mount only the requested individual Unix sockets. This requires an active session with XDG_RUNTIME_DIR and the requested Wayland/PipeWire socket. Forwarding is Podman-only. Existing environments cannot be retrofitted; remove and recreate them to change settings. X11, PulseAudio sockets, DBus, portals, clipboard and GPU acceleration are not supported. A session restart can invalidate socket mounts; recreate the environment if DistroBridge reports a stale socket.
 
 Install a package. DistroBridge asks for approval before pulling an image, creating/starting a container, updating APT, or installing the package:
 
@@ -125,15 +125,15 @@ Use --yes only when explicitly approving those actions. After installation, Dist
 RPM packages are installed only inside a dedicated rootless Podman Fedora userspace. Fedora 45 is the default image; pass `--image` to select another trusted Fedora image reference.
 
 ~~~bash
-./bin/distrobridge fedora create fedora-apps
-./bin/distrobridge fedora install ./application.rpm --environment fedora-apps
+./bin/distrobridge fedora create fedora-apps --wayland --pipewire
+./bin/distrobridge fedora install ./application.rpm --environment fedora-apps --wayland --pipewire
 ./bin/distrobridge apps register --id example --name "Example App" --backend container --environment fedora-apps --family fedora --executable /usr/bin/example-app --yes
 ./bin/distrobridge apps launch example
 ./bin/distrobridge apps desktop-install example --yes
 ./bin/distrobridge fedora remove fedora-apps
 ~~~
 
-Each mutating command asks for approval. `--yes` explicitly approves the operation. RPM installation runs DNF inside Fedora; failed installation may leave partial DNF changes in that environment. Fedora environments currently do not support Wayland/PipeWire forwarding or Docker. Fedora applications can use the same registry, desktop entries and diagnostics as native and Debian applications.
+Each mutating command asks for approval. `--yes` explicitly approves the operation. RPM installation runs DNF inside Fedora; failed installation may leave partial DNF changes in that environment. Fedora Wayland/PipeWire forwarding is opt-in and requires rootless Podman. Fedora applications can use the same registry, desktop entries and diagnostics as native and Debian applications.
 
 ## Application management
 
@@ -230,7 +230,7 @@ Containers are not a complete security boundary for hostile software. Do not run
 
 ## Security policy
 
-See [SECURITY.md](SECURITY.md) for the threat model, trust boundaries and private vulnerability-reporting process. Wayland socket access exposes the compositor session; PipeWire socket access exposes the audio service subject to its policy. Enable forwarding only for applications you trust. Rootless containers share the host kernel and are not a complete sandbox. Debian and Fedora environments currently have bridge networking for package installation and application runtime.
+See [SECURITY.md](SECURITY.md) for the threat model, trust boundaries and private vulnerability-reporting process. Wayland socket access exposes the compositor session; PipeWire socket access exposes the audio service subject to its policy. This applies to both Debian and Fedora containers. Enable forwarding only for applications you trust. Rootless containers share the host kernel and are not a complete sandbox. Debian and Fedora environments currently have bridge networking for package installation and application runtime.
 
 ## Host acceptance
 
@@ -255,7 +255,7 @@ For an actual connection test against the active Wayland compositor and PipeWire
 ./scripts/acceptance.sh --real-desktop
 ~~~
 
-This test requires rootless Podman, network access, Wayland and PipeWire. It is not run in standard CI. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the distinction between CI socket-mount coverage and real desktop protocol tests.
+This test exercises Debian and Fedora protocol clients and requires rootless Podman, network access, Wayland and PipeWire. It is not run in standard CI. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the distinction between CI socket-mount coverage and real desktop protocol tests.
 
 ## Development
 
