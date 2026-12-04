@@ -72,13 +72,17 @@ def environment_container_name(name: str) -> str:
     return f"distrobridge-{slug}-{digest}"
 
 
-def _container(
-    engine: ContainerEngine, *args: str, timeout: int = 60
-) -> subprocess.CompletedProcess[str]:
+def _validate_engine(engine: ContainerEngine) -> None:
     if not engine.rootless:
         raise PermissionError("DistroBridge refuses operations through a rootful container engine")
     if engine.kind not in {"podman", "docker"}:
         raise ValueError("Unsupported container engine")
+
+
+def _container(
+    engine: ContainerEngine, *args: str, timeout: int = 60
+) -> subprocess.CompletedProcess[str]:
+    _validate_engine(engine)
     return _run([engine.command, *args], timeout)
 
 
@@ -233,6 +237,7 @@ def run_application(
     working_directory: str | None = None,
     interactive: bool = False,
 ) -> int:
+    _validate_engine(engine)
     if (
         not executable.startswith(("/usr/bin/", "/usr/games/", "/opt/"))
         or ".." in Path(executable).parts

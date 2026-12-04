@@ -154,3 +154,19 @@ def test_failed_package_install_reports_partial_state_and_cleans_uploaded_deb(tm
         args[:5] == ("exec", "distrobridge-test", "rm", "-f", "/tmp/distrobridge-package.deb")
         for args in calls
     )
+
+
+
+def test_rootful_engine_cannot_launch_application(monkeypatch):
+    invoked = False
+
+    def fake_run(command, **kwargs):
+        nonlocal invoked
+        invoked = True
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr("distrobridge.containers.subprocess.run", fake_run)
+    engine = ContainerEngine("/usr/bin/docker", "docker", "27.0", False)
+    with pytest.raises(PermissionError, match="rootful"):
+        run_application(engine, "distrobridge-demo", "/usr/bin/demo")
+    assert invoked is False
