@@ -1,7 +1,6 @@
 """Structured, read-only diagnostics and explicitly approved safe repairs."""
 from __future__ import annotations
 
-import shutil
 import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
