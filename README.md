@@ -13,6 +13,8 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 - ELF metadata inspection using readelf; never uses ldd on untrusted files
 - AppImage signature checks and native execution planning
 - Debian .deb control metadata inspection without extracting package payloads
+- RPM metadata inspection (name, epoch/version/release, architecture, summary, requires, provides and conflicts) without reading or extracting payloads
+- Rootless Podman Fedora environments for RPM installation through DNF
 - Debian dependency groups, alternatives, version constraints, architecture qualifiers and build profiles
 - Read-only Arch/Debian host package inventory
 - Data-driven Debian-to-host package candidate mapping (explicitly not treated as ABI proof)
@@ -48,7 +50,7 @@ You can also run directly from a checkout with `./bin/distrobridge`.
 - Linux and Python 3.10+
 - readelf from binutils recommended for ELF dependency inspection
 - Java runtime only for running JAR applications
-- Rootless Podman (preferred) or rootless Docker for Debian compatibility
+- Rootless Podman (required for Fedora/RPM) or rootless Docker for Debian compatibility
 - Wayland/PipeWire forwarding requires rootless Podman with bind-mount glob support
 
 ## Run from a checkout
@@ -61,6 +63,20 @@ cd DistroBridge
 ~~~
 
 The launcher uses system Python directly. No virtual environment, pip install, or PYTHONPATH setup is required.
+
+## Package inspection
+
+Inspect Debian or RPM metadata without executing package scripts or extracting payloads onto the host:
+
+~~~bash
+./bin/distrobridge detect ./application.deb
+./bin/distrobridge inspect ./application.deb
+./bin/distrobridge compatibility ./application.deb
+./bin/distrobridge inspect ./application.rpm
+./bin/distrobridge compatibility ./application.rpm
+~~~
+
+RPM dependency metadata is evidence, not a guarantee of runtime compatibility. Fedora DNF performs final dependency resolution inside the Fedora environment.
 
 ## Debian package workflow
 
@@ -102,6 +118,19 @@ Use --yes only when explicitly approving those actions. After installation, Dist
 ./bin/distrobridge run --environment debian-stable --command /usr/bin/example-app
 ~~~
 
+## Fedora RPM workflow
+
+RPM packages are installed only inside a dedicated rootless Podman Fedora userspace. Fedora 45 is the default image; pass `--image` to select another trusted Fedora image reference.
+
+~~~bash
+./bin/distrobridge fedora create fedora-apps
+./bin/distrobridge fedora install ./application.rpm --environment fedora-apps
+./bin/distrobridge fedora run --environment fedora-apps --command /usr/bin/example-app
+./bin/distrobridge fedora remove fedora-apps
+~~~
+
+Each mutating command asks for approval. `--yes` explicitly approves the operation. RPM installation runs DNF inside Fedora; failed installation may leave partial DNF changes in that environment. Fedora environments currently do not support Wayland/PipeWire forwarding or Docker, and Fedora applications cannot yet be registered in the unified application registry.
+
 ## Application management
 
 Register a native ELF, AppImage or JAR application:
@@ -137,7 +166,7 @@ Remove a desktop entry or registration. The application artifact and container a
 ./bin/distrobridge apps remove example-app
 ~~~
 
-The registry is stored at `$XDG_DATA_HOME/distrobridge/apps.json` (default `~/.local/share/distrobridge/apps.json`). Desktop entries are written to `$XDG_DATA_HOME/applications`; DistroBridge-owned icons and launcher wrappers live under `$XDG_DATA_HOME/distrobridge`. Registration, desktop integration and removal request approval; `--yes` explicitly approves. Container terminal apps request an interactive host TTY; graphical display/audio forwarding remains unsupported.
+The registry is stored at `$XDG_DATA_HOME/distrobridge/apps.json` (default `~/.local/share/distrobridge/apps.json`). Desktop entries are written to `$XDG_DATA_HOME/applications`; DistroBridge-owned icons and launcher wrappers live under `$XDG_DATA_HOME/distrobridge`. Registration, desktop integration and removal request approval; `--yes` explicitly approves. Debian container terminal apps request an interactive host TTY. Fedora apps use the dedicated `fedora run` command and are not yet integrated into the application registry.
 
 Remove an environment and all packages/files stored inside it:
 
@@ -186,7 +215,8 @@ Containers are not a complete security boundary for hostile software. Do not run
 - Dependency expressions are parsed, but full Debian version comparison and dependency satisfiability are delegated to APT.
 - ELF analysis resolves declared libraries through RPATH/RUNPATH, the linker cache and standard paths, and checks library ELF class/machine. It does not prove symbol-version compatibility, account for every runtime `dlopen` call, or reproduce the process `LD_LIBRARY_PATH` environment.
 - The control archive parser currently supports gzip, xz and bzip2 compression; zstd-compressed control archives are not yet supported.
-- The initial environment is Debian stable-slim; arbitrary distributions and cross-architecture emulation are not supported.
+- Debian stable-slim and Fedora 45 are the supported managed userspaces. Other distributions and cross-architecture emulation are not supported.
+- RPM inspection is bounded and read-only; Fedora installation is rootless-Podman-only. The RPM payload is copied into Fedora and installed by DNF; RPM maintainer scripts run inside that container, not on the host.
 - GUI support is limited to opt-in Wayland socket forwarding; PipeWire audio is separately opt-in. X11, PulseAudio socket forwarding, DBus, portals, clipboard and GPU acceleration are unsupported. A working socket does not guarantee that an application's toolkit dependencies are installed.
 - Icons are supplied by the user in this phase; automatic icon extraction from Debian package payloads is not implemented.
 - The application registry and desktop integration are user-scoped. Removing an app registration does not uninstall its package or delete its application artifact.
@@ -196,7 +226,7 @@ Containers are not a complete security boundary for hostile software. Do not run
 
 ## Security policy
 
-See [SECURITY.md](SECURITY.md) for the threat model, trust boundaries and private vulnerability-reporting process. Wayland socket access exposes the compositor session; PipeWire socket access exposes the audio service subject to its policy. Enable forwarding only for applications you trust. Rootless containers share the host kernel and are not a complete sandbox. The Debian environment currently has bridge networking for both package installation and application runtime.
+See [SECURITY.md](SECURITY.md) for the threat model, trust boundaries and private vulnerability-reporting process. Wayland socket access exposes the compositor session; PipeWire socket access exposes the audio service subject to its policy. Enable forwarding only for applications you trust. Rootless containers share the host kernel and are not a complete sandbox. Debian and Fedora environments currently have bridge networking for package installation and application runtime.
 
 ## Host acceptance
 
@@ -232,7 +262,7 @@ Development dependencies are optional and are not runtime dependencies.
 
 ## Project status and roadmap
 
-Implemented milestones: foundation and CLI; native JAR/AppImage/ELF support; Debian rootless-container workflow; evidence-based dependency analysis; application registry and desktop integration; diagnostics and repair; security hardening; and user-scoped installation/release automation.
+Implemented milestones: foundation and CLI; native JAR/AppImage/ELF support; Debian and Fedora rootless-container workflows; RPM metadata inspection; evidence-based dependency analysis; application registry and desktop integration; diagnostics and repair; security hardening; and user-scoped installation/release automation.
 
 Remaining before v1.0: real Wayland/PipeWire protocol tests on a desktop host, manual acceptance on Arch/Omarchy and Debian/Ubuntu, and validation of deeper runtime compatibility. See [RELEASING.md](RELEASING.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
