@@ -4,7 +4,7 @@
 
 DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian package needs a Debian userspace, DistroBridge can use an isolated rootless container instead of modifying the host distribution.
 
-> **Status: early development.** Phase 3 adds read-only Debian package inspection, dependency-expression parsing, compatibility analysis, and an approval-gated rootless Debian container workflow. GUI integration and complete dependency satisfiability analysis are not implemented.
+> **Status: early development.** Phase 4 adds evidence-based dependency analysis and explainable native/container/unknown strategy recommendations. Package-name mappings remain heuristic; full ABI and Debian version satisfiability are not claimed.
 
 ## Capabilities
 
@@ -14,6 +14,10 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 - AppImage signature checks and native execution planning
 - Debian .deb control metadata inspection without extracting package payloads
 - Debian dependency groups, alternatives, version constraints, architecture qualifiers and build profiles
+- Read-only Arch/Debian host package inventory
+- Data-driven Debian-to-host package candidate mapping (explicitly not treated as ABI proof)
+- Explainable native/container/blocked/unknown strategy analysis for ELF binaries and Debian packages
+- JSON compatibility reports with satisfied, missing, conflicting and unknown evidence
 - Rootless Podman (preferred) or rootless Docker detection
 - Persistent Debian stable-slim environments with explicit create/install/remove approval
 - Package installation and terminal application execution inside the container
@@ -39,13 +43,16 @@ The launcher uses system Python directly. No virtual environment, pip install, o
 
 ## Debian package workflow
 
-Inspect a package without installing or extracting its payload:
+Inspect a package without installing or extracting its payload. The compatibility report includes host inventory evidence and a strategy recommendation:
 
 ~~~bash
 ./bin/distrobridge detect ./application.deb
 ./bin/distrobridge inspect ./application.deb
 ./bin/distrobridge compatibility ./application.deb
+./bin/distrobridge compatibility ./application-binary
 ~~~
+
+The strategy field is one of `native`, `container`, `blocked`, or `unknown`. Evidence levels are descriptive (`high`, `conditional`, `low`), not numerical probabilities. An installed package-name mapping is reported as unknown until ABI and version compatibility are verified. Compatibility analysis is read-only; it does not refresh repositories, install packages, create containers, or execute the inspected application.
 
 Create a persistent isolated Debian environment:
 
@@ -87,6 +94,7 @@ Containers are not a complete security boundary for hostile software. Do not run
 ## Known limitations
 
 - Dependency expressions are parsed, but full Debian version comparison and dependency satisfiability are delegated to APT.
+- ELF analysis resolves declared libraries through RPATH/RUNPATH, the linker cache and standard paths, and checks library ELF class/machine. It does not prove symbol-version compatibility, account for every runtime `dlopen` call, or reproduce the process `LD_LIBRARY_PATH` environment.
 - The control archive parser currently supports gzip, xz and bzip2 compression; zstd-compressed control archives are not yet supported.
 - The initial environment is Debian stable-slim; arbitrary distributions and cross-architecture emulation are not supported.
 - GUI applications need display/audio integration, which is intentionally not enabled automatically.
@@ -108,8 +116,8 @@ Development dependencies are optional and are not runtime dependencies.
 
 1. Foundation and CLI
 2. Native application support (JAR, AppImage, ELF)
-3. Debian compatibility engine — current
-4. Intelligent dependency resolution and cross-distribution package mapping
+3. Debian compatibility engine
+4. Intelligent dependency resolution and cross-distribution package mapping — current
 5. Desktop integration and application registry
 6. Diagnostics and repair
 7. Security, integration testing and hardening

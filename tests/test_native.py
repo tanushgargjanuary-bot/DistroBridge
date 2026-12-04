@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import struct
+import subprocess
 import zipfile
 from pathlib import Path
 
@@ -103,3 +104,81 @@ def test_execute_plan_uses_argument_vector(monkeypatch):
     assert execute_plan(plan, ["two words", "--flag"]) == 7
     assert captured["command"] == ["/tmp/program", "two words", "--flag"]
     assert "shell" not in captured["kwargs"]
+
+
+def test_inspect_elf_resolves_runpath_and_reports_library_path(tmp_path: Path, monkeypatch):
+    binary = tmp_path / "program"
+    header = bytearray(64)
+    header[:4] = b"\x7fELF"
+    header[4] = 2
+    header[5] = 1
+    struct.pack_into("<H", header, 18, 62)
+    struct.pack_into("<H", header, 16, 3)
+    binary.write_bytes(header)
+    library_dir = tmp_path / "lib"
+    library_dir.mkdir()
+    library = library_dir / "libdemo.so"
+    library_header = bytearray(64)
+    library_header[:4] = b"\x7fELF"
+    library_header[4] = 2
+    library_header[5] = 1
+    struct.pack_into("<H", library_header, 18, 62)
+    library.write_bytes(library_header)
+
+    output = (
+        "  Type: DYN (Position-Independent Executable file)\n"
+        "      [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [libdemo.so]\n"
+        " 0x000000000000001d (RUNPATH) Library runpath: [$ORIGIN/lib]\n"
+    )
+
+    def fake_which(name):
+        return { "readelf": "/usr/bin/readelf", "ldconfig": None }.get(name)
+
+    def fake_run(command, **kwargs):
+        return subprocess.CompletedProcess(command, 0, output, "")
+
+    monkeypatch.setattr("distrobridge.inspection.shutil.which", fake_which)
+    monkeypatch.setattr("distrobridge.inspection.subprocess.run", fake_run)
+    info = inspect_elf(binary)
+    assert info.runpath == ("$ORIGIN/lib",)
+    assert info.resolved == (("libdemo.so", str(library)),)
+    assert info.missing == ()
+
+
+def test_inspect_elf_rejects_wrong_class_library_from_runpath(tmp_path: Path, monkeypatch):
+    binary = tmp_path / "program"
+    header = bytearray(64)
+    header[:4] = b"\x7fELF"
+    header[4] = 2
+    header[5] = 1
+    struct.pack_into("<H", header, 18, 62)
+    struct.pack_into("<H", header, 16, 3)
+    binary.write_bytes(header)
+    library_dir = tmp_path / "lib"
+    library_dir.mkdir()
+    library = library_dir / "libdemo.so"
+    wrong_library = bytearray(64)
+    wrong_library[:4] = b"\x7fELF"
+    wrong_library[4] = 1
+    wrong_library[5] = 1
+    struct.pack_into("<H", wrong_library, 18, 3)
+    library.write_bytes(wrong_library)
+
+    output = (
+        "  Type: DYN (Position-Independent Executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [libdemo.so]\n"
+        " 0x000000000000001d (RUNPATH) Library runpath: [$ORIGIN/lib]\n"
+    )
+
+    def fake_which(name):
+        return "/usr/bin/readelf" if name == "readelf" else None
+
+    def fake_run(command, **kwargs):
+        return subprocess.CompletedProcess(command, 0, output, "")
+
+    monkeypatch.setattr("distrobridge.inspection.shutil.which", fake_which)
+    monkeypatch.setattr("distrobridge.inspection.subprocess.run", fake_run)
+    info = inspect_elf(binary)
+    assert info.missing == ("libdemo.so",)
+    assert info.incompatible == (("libdemo.so", str(library)),)
