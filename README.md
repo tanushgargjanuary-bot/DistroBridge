@@ -271,7 +271,7 @@ Development dependencies are optional and are not runtime dependencies.
 
 Implemented milestones: foundation and CLI; native JAR/AppImage/ELF support; Debian and Fedora rootless-container workflows; RPM metadata inspection; evidence-based dependency analysis; application registry and desktop integration; diagnostics and repair; security hardening; and user-scoped installation/release automation.
 
-Remaining before v1.0: real Wayland/PipeWire protocol tests on a desktop host, manual acceptance on Arch/Omarchy, Debian/Ubuntu and Fedora, Fedora application registry integration, and validation of deeper runtime compatibility. See [RELEASING.md](RELEASING.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+Remaining before v1.0: real Wayland/PipeWire protocol tests on a desktop host, manual acceptance on Arch/Omarchy, Debian/Ubuntu and Fedora, and validation of deeper runtime compatibility. See [RELEASING.md](RELEASING.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 ## License
 
