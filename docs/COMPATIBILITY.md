@@ -18,8 +18,8 @@ This document distinguishes implemented behavior, automated CI evidence and actu
 | Rootless Debian container lifecycle | Dedicated Ubuntu CI job passed with rootless Podman | Not run on the recorded Omarchy host | CI-covered; host-pending |
 | Debian/Ubuntu host | Ubuntu CI runner with rootless Podman lifecycle and socket-mount tests | Manual host acceptance not recorded | CI-covered; host-pending |
 | Arch Linux userspace | Dedicated Arch container CI runs lint/tests and queries pacman inventory | Does not validate Omarchy host kernel/session/engine | Userspace CI-covered |
-| Arch/Omarchy host inventory | Gated host test validates OS family and read-only pacman inventory | Omarchy 4.5.0, kernel 7.2.15-4-omarchy, x86_64, Python 3.14.8; doctor findings empty; 1 host test passed | <strong>Host acceptance passed</strong> |
-| Full maintainer acceptance on Omarchy | CI covers Python 3.10–3.13 and Arch userspace separately | 219 passed, 17 skipped; user install/reinstall/uninstall passed | <strong>Host acceptance passed</strong> |
+| Arch/Omarchy host inventory | Gated host test validates OS family and read-only pacman inventory | Omarchy 4.5.0, kernel 7.2.15-4-omarchy, x86_64, Python 3.14.8; doctor findings empty; 1 host test passed | **Host acceptance passed** |
+| Full maintainer acceptance on Omarchy | CI covers Python 3.10–3.13 and Arch userspace separately | 219 passed, 17 skipped; user install/reinstall/uninstall passed | **Host acceptance passed** |
 | Wayland/PipeWire socket mounts | Ubuntu CI mounts dummy sockets and checks inode/ownership behavior | Real protocol connection not tested | Mount CI-covered; protocol pending |
 | Real GUI/audio application | No end-to-end third-party GUI/audio acceptance in standard CI | Not recorded | Pending |
 | X11 / PulseAudio / DBus / portals | Not implemented | Not tested | Unsupported |
