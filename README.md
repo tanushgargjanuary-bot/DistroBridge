@@ -220,7 +220,7 @@ Containers are not a complete security boundary for hostile software. Do not run
 
 ## Known limitations
 
-- Dependency expressions are parsed, but full Debian version comparison and dependency satisfiability are delegated to APT.
+- Dependency expressions are parsed. Debian version constraints are compared against installed versions on Debian-family hosts using dpkg ordering; this checks only the version relation, not ABI compatibility. Arch package versions are not compared with Debian constraints. Full dependency satisfiability remains delegated to APT.
 - ELF analysis resolves declared libraries through RPATH/RUNPATH, the linker cache and standard paths, and checks library ELF class/machine. It does not prove symbol-version compatibility, account for every runtime `dlopen` call, or reproduce the process `LD_LIBRARY_PATH` environment.
 - The control archive parser supports gzip, xz, bzip2 and zstd. Zstd requires the optional host `zstd` executable; decompression is time- and size-bounded.
 - Debian stable-slim and Fedora 45 are the supported managed userspaces. Other distributions and cross-architecture emulation are not supported.

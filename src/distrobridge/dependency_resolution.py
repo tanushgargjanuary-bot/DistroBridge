@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from distrobridge.debian import DebianPackage, Dependency
+from distrobridge.debian_versions import satisfies_debian_version
 from distrobridge.inspection import ElfInfo, inspect_elf
 
 # Debian package -> likely host package candidates. This is deliberately conservative.
@@ -185,8 +186,32 @@ def _dependency_evidence(
         )
     if installed_candidates:
         versions = ", ".join(f"{name}={installed[name]}" for name in installed_candidates)
+        if dependency.version and package_manager == "dpkg-query" and dependency.package in installed:
+            try:
+                matches = satisfies_debian_version(
+                    installed[dependency.package], dependency.operator or "=", dependency.version
+                )
+            except (ValueError, KeyError):
+                return DependencyEvidence(
+                    dependency.package, candidates, "unknown", installed_candidates,
+                    missing_candidates,
+                    f"Installed Debian version {installed[dependency.package]} could not be compared safely.",
+                )
+            if not matches:
+                return DependencyEvidence(
+                    dependency.package, candidates, "missing", installed_candidates,
+                    missing_candidates,
+                    f"Installed Debian version {installed[dependency.package]} does not satisfy "
+                    f"{dependency.operator} {dependency.version}.",
+                )
+            return DependencyEvidence(
+                dependency.package, candidates, "unknown", installed_candidates,
+                missing_candidates,
+                f"Debian version constraint is satisfied ({versions} {dependency.operator} "
+                f"{dependency.version}); runtime ABI compatibility remains unverified.",
+            )
         qualifier = (
-            " Version constraint requires Debian version comparison, which is not inferred."
+            " Debian version constraints are not compared against non-Debian package versions."
             if dependency.version else ""
         )
         return DependencyEvidence(
@@ -243,15 +268,18 @@ def analyze_debian_dependencies(
         if any(item.status == "unknown" for item in options):
             selected = next(item for item in options if item.status == "unknown")
         elif any(item.status == "missing" for item in options):
-            selected = DependencyEvidence(
-                " | ".join(item.package for item in options),
-                tuple(candidate for item in options for candidate in item.alternatives),
-                "missing",
-                missing_candidates=tuple(
-                    candidate for item in options for candidate in item.missing_candidates
-                ),
-                reason="No mapped alternative is installed",
-            )
+            if len(options) == 1:
+                selected = options[0]
+            else:
+                selected = DependencyEvidence(
+                    " | ".join(item.package for item in options),
+                    tuple(candidate for item in options for candidate in item.alternatives),
+                    "missing",
+                    missing_candidates=tuple(
+                        candidate for item in options for candidate in item.missing_candidates
+                    ),
+                    reason="No mapped alternative is installed",
+                )
         else:
             selected = options[0]
         evidence.append(selected)

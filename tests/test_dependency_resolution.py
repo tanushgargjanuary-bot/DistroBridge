@@ -73,7 +73,48 @@ def test_version_constrained_mapping_is_never_claimed_satisfied():
         inventory,
     )
     assert report.strategy == "unknown"
-    assert "Debian version comparison" in report.dependencies[0].reason
+    assert "not compared against non-Debian" in report.dependencies[0].reason
+
+
+
+def test_debian_host_checks_version_constraint_but_keeps_abi_unknown():
+    inventory = HostInventory(
+        "debian", "x86_64", "dpkg-query", (("libc6", "2.36-9"),), True
+    )
+    report = analyze_debian_dependencies(
+        _package(dependencies=((Dependency("libc6", operator=">=", version="2.34"),),)),
+        inventory,
+    )
+    assert report.strategy == "unknown"
+    assert report.unknown == ("libc6",)
+    assert "version constraint is satisfied" in report.dependencies[0].reason
+    assert "ABI compatibility remains unverified" in report.dependencies[0].reason
+
+
+def test_debian_host_reports_installed_version_below_requirement_as_missing():
+    inventory = HostInventory(
+        "debian", "x86_64", "dpkg-query", (("libc6", "2.31-13"),), True
+    )
+    report = analyze_debian_dependencies(
+        _package(dependencies=((Dependency("libc6", operator=">=", version="2.34"),),)),
+        inventory,
+    )
+    assert report.strategy == "container"
+    assert report.missing == ("libc6",)
+    assert "does not satisfy >= 2.34" in report.dependencies[0].reason
+
+
+def test_arch_host_does_not_compare_pacman_version_to_debian_constraint():
+    inventory = HostInventory(
+        "omarchy", "x86_64", "pacman", (("glibc", "2.42-1"),), True
+    )
+    report = analyze_debian_dependencies(
+        _package(dependencies=((Dependency("libc6", operator=">=", version="2.34"),),)),
+        inventory,
+    )
+    assert report.strategy == "unknown"
+    assert report.unknown == ("libc6",)
+    assert "not compared against non-Debian" in report.dependencies[0].reason
 
 
 def test_architecture_mismatch_is_blocked_even_with_container():

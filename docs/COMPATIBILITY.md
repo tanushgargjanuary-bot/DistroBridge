@@ -49,9 +49,12 @@ Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman
 
 ## Support boundaries
 
+Debian version relations are evaluated with dpkg-compatible ordering only when the host inventory comes from `dpkg-query`. This verifies the declared version predicate, not binary ABI compatibility. Arch/pacman versions are never compared directly with Debian package versions.
+
 - Debian stable-slim and Fedora 45 are the managed container userspaces.
 - Rootless Podman plus `slirp4netns` is required for Fedora; rootless Docker is supported only for Debian.
 - Containers share the host kernel and are not a complete security boundary.
 - Native ELF checks do not prove symbol-version compatibility, runtime dlopen behavior, or every environment-dependent library requirement.
+- Debian dependency version predicates can be checked against Debian-family host package versions; this does not prove ABI compatibility or complete dependency satisfiability. Arch package versions remain unknown against Debian predicates.
 - Package-name mappings are candidates, not ABI proof.
 - Wayland and PipeWire forwarding require rootless Podman and explicit environment-creation flags for Debian and Fedora. Real-host GUI/audio smoke tests are still required before v1.0. X11, PulseAudio, DBus, portals, clipboard and GPU acceleration are unsupported.
