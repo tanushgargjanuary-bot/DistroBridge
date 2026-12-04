@@ -5,7 +5,6 @@ Package-name mappings are candidate hints only. They never establish ABI compati
 from __future__ import annotations
 
 import platform
-import re
 import shutil
 import subprocess
 from dataclasses import asdict, dataclass
@@ -323,6 +322,12 @@ def analyze_elf_strategy(
             ("One or more required shared-library names are absent from the host linker cache.",),
             (), info.missing, (), (), ("Test required libraries in an isolated compatible userspace.",), False,
             ("Library cache absence is not proof that no compatible library exists in a nonstandard path.",),
+        )
+    if "Shared object file" in info.elf_type or info.elf_type.startswith("ET_REL"):
+        return StrategyReport(
+            "unknown", "low", ("ELF metadata does not establish a directly executable program.",),
+            (), (), (), ("ELF file may be a shared object or relocatable object",), (), False,
+            ("A shared object or relocatable object is not a directly launchable application.",),
         )
     if not info.readelf_available or info.warnings:
         return StrategyReport(
