@@ -51,8 +51,10 @@ def test_real_rootless_debian_environment_lifecycle():
 )
 def test_real_rootless_wayland_pipewire_socket_mounts(tmp_path, monkeypatch):
     engine = detect_container_engine()
-    if engine is None or engine.kind != "podman":
-        pytest.fail("Real Wayland/PipeWire mount testing requires rootless Podman")
+    if engine is None:
+        pytest.fail("Real session socket testing was requested, but no rootless engine is available")
+    if engine.kind != "podman":
+        pytest.skip("Wayland/PipeWire socket mounts currently require rootless Podman")
     runtime = tmp_path / "xdg-runtime"
     runtime.mkdir()
     runtime.chmod(0o700)
