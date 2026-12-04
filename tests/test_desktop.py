@@ -79,3 +79,16 @@ def test_symlinked_desktop_entry_rejected(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="symlink"):
         install_desktop_entry(app)
     assert target.read_text(encoding="utf-8") == "user"
+
+
+def test_unowned_icon_is_never_overwritten(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    icons = tmp_path / "xdg" / "distrobridge" / "icons"
+    icons.mkdir(parents=True)
+    existing = icons / "demo-app.png"
+    existing.write_bytes(b"user-owned")
+    icon = tmp_path / "valid.png"
+    icon.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n")
+    with pytest.raises(FileExistsError, match="not owned"):
+        install_desktop_entry(_app(), icon_source=str(icon))
+    assert existing.read_bytes() == b"user-owned"
