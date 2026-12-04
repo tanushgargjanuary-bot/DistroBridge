@@ -19,7 +19,7 @@ def test_register_fedora_validates_existing_executable_and_persists(tmp_path, mo
     validated = []
     monkeypatch.setattr(
         apps, "validate_fedora_executable",
-        lambda engine, name, executable: validated.append((engine, name, executable)),
+        lambda engine, name, executable, working_directory=None: validated.append((engine, name, executable, working_directory)),
     )
 
     result = apps.register_fedora(
@@ -30,7 +30,7 @@ def test_register_fedora_validates_existing_executable_and_persists(tmp_path, mo
     assert result.environment == "fedora-apps"
     assert result.arguments == ("--flag", "two words")
     assert result.terminal is True
-    assert validated == [(ENGINE, apps.environment_container_name("fedora-apps"), "/usr/bin/demo")]
+    assert validated == [(ENGINE, apps.environment_container_name("fedora-apps"), "/usr/bin/demo", "/opt/demo")]
     assert get_application("fedora-demo") == result
 
 
