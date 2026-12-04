@@ -153,3 +153,24 @@ def test_fedora_run_cli_accepts_workdir_and_terminal():
     assert args.working_directory == "/opt/demo"
     assert args.terminal is True
     assert args.app_args == ["--", "two words"]
+
+
+def test_fedora_diagnostics_check_working_directory_inside_container(monkeypatch):
+    app = Application(
+        "fedora-demo", "Fedora Demo", "fedora", environment="fedora-apps",
+        executable="/usr/bin/demo", working_directory="/opt/missing",
+    )
+    monkeypatch.setattr("distrobridge.app_diagnostics.detect_container_engine", lambda: ENGINE)
+    monkeypatch.setattr("distrobridge.app_diagnostics._inspect", lambda *args: "fedora")
+    monkeypatch.setattr("distrobridge.app_diagnostics._assert_fedora", lambda *args: None)
+
+    def fake_container(engine, *args, timeout=60):
+        if args[2:5] == ("test", "-x", "/usr/bin/demo"):
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if args[2:5] == ("test", "-d", "/opt/missing"):
+            return subprocess.CompletedProcess(args, 1, "", "")
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr("distrobridge.app_diagnostics._container", fake_container)
+    findings = diagnose_application(app)
+    assert any(item.code == "WORKING_DIRECTORY_MISSING" for item in findings)
