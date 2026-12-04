@@ -5,6 +5,7 @@ All notable changes to DistroBridge are documented here.
 ## [Unreleased]
 
 ### Added
+- Debian version constraints are evaluated with dpkg-compatible ordering against installed Debian-family package versions; Arch package versions remain un-compared and ABI compatibility remains explicitly unknown.
 - Opt-in Wayland and PipeWire socket forwarding for rootless Fedora 45 environments.
 - Fedora session identity labels, private runtime tmpfs, mapped unprivileged UID/GID, socket inode validation and stale-session detection.
 - Fedora application launches now inherit validated `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY` and `PIPEWIRE_REMOTE` values only when the corresponding sockets are enabled.
