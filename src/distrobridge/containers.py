@@ -28,6 +28,7 @@ class Environment:
     running: bool
     wayland: bool = False
     pipewire: bool = False
+    family: str = "debian"
 
 
 def _run(command: Sequence[str], timeout: int = 30) -> subprocess.CompletedProcess[str]:
@@ -96,6 +97,9 @@ def _inspect(engine: ContainerEngine, container_name: str, template: str) -> str
 
 
 def _assert_debian(engine: ContainerEngine, container_name: str) -> None:
+    family = _inspect(engine, container_name, '{{index .Config.Labels "io.distrobridge.family"}}')
+    if family not in (None, "", "debian"):
+        raise RuntimeError("Selected environment is not a DistroBridge Debian environment")
     result = _container(engine, "exec", container_name, "cat", "/etc/os-release", timeout=15)
     if result.returncode != 0 or not re.search(r"(?m)^ID=debian$", result.stdout):
         raise RuntimeError("Selected environment is not a Debian userspace; refusing package operations")
@@ -216,6 +220,7 @@ def create_environment(
         "--cap-add=CHOWN,DAC_OVERRIDE,FOWNER,FSETID,SETGID,SETUID",
         "--pids-limit=256", "--memory=2g", "--memory-swap=2g", "--cpus=2",
         "--init", "--ipc=private", "--uts=private", f"--network={network}",
+        "--label", "io.distrobridge.family=debian",
     ]
     if engine.kind == "podman":
         if session is None:
@@ -293,9 +298,13 @@ def list_environments(engine: ContainerEngine) -> list[Environment]:
         image = _inspect(engine, name, "{{.Config.Image}}") or "unknown"
         running = (_inspect(engine, name, "{{.State.Running}}") or "").lower() == "true"
         metadata = _session_metadata(engine, name)
+        family = _inspect(
+            engine, name, '{{index .Config.Labels "io.distrobridge.family"}}',
+        ) or "debian"
         values.append(Environment(
             name, name, image, running,
             _session_enabled(metadata, "wayland"), _session_enabled(metadata, "pipewire"),
+            family,
         ))
     return values
 
@@ -303,7 +312,11 @@ def list_environments(engine: ContainerEngine) -> list[Environment]:
 def remove_environment(engine: ContainerEngine, name: str, *, approved: bool = False) -> None:
     if not approved:
         raise PermissionError("Removing a Debian environment requires explicit approval")
-    result = _container(engine, "rm", "--force", environment_container_name(name), timeout=60)
+    container_name = environment_container_name(name)
+    family = _inspect(engine, container_name, '{{index .Config.Labels "io.distrobridge.family"}}')
+    if family == "fedora":
+        raise RuntimeError("This is a Fedora environment; use 'distrobridge fedora remove'.")
+    result = _container(engine, "rm", "--force", container_name, timeout=60)
     if result.returncode != 0:
         raise RuntimeError(result.stderr.strip() or "Could not remove environment")
 
