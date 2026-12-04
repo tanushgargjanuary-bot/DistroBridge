@@ -1,0 +1,111 @@
+from __future__ import annotations
+
+import struct
+import subprocess
+
+from distrobridge.inspection import inspect_elf
+
+
+def _write_elf(path):
+    header = bytearray(64)
+    header[:4] = b"\x7fELF"
+    header[4] = 2
+    header[5] = 1
+    struct.pack_into("<H", header, 16, 3)
+    struct.pack_into("<H", header, 18, 62)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(header)
+
+
+def _inspect_with_readelf(monkeypatch, app, outputs):
+    import distrobridge.inspection as module
+
+    monkeypatch.setattr(
+        module.shutil,
+        "which",
+        lambda name: f"/usr/bin/{name}" if name in {"readelf", "ldconfig"} else None,
+    )
+
+    def runner(command, **kwargs):
+        if command[0].endswith("ldconfig"):
+            return subprocess.CompletedProcess(command, 0, "", "")
+        target = command[-1]
+        if command[1:4] == ["-h", "-l", "-d"]:
+            output = outputs["root"]
+        elif command[1] == "-d":
+            output = outputs.get(target, "")
+        elif command[1] in {"-n", "--version-info"}:
+            output = ""
+        else:
+            raise AssertionError(command)
+        return subprocess.CompletedProcess(command, 0, output, "")
+
+    monkeypatch.setattr(module.subprocess, "run", runner)
+    return inspect_elf(app)
+
+
+def test_runpath_precedes_rpath_and_linker_cache(tmp_path, monkeypatch):
+    app = tmp_path / "app"
+    rpath_lib = tmp_path / "rpath" / "libdemo.so"
+    runpath_lib = tmp_path / "runpath" / "libdemo.so"
+    for path in (app, rpath_lib, runpath_lib):
+        _write_elf(path)
+    output = (
+        " Type: DYN (Position-Independent Executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [libdemo.so]\n"
+        f" 0x000000000000000f (RPATH) Library rpath: [{rpath_lib.parent}]\n"
+        f" 0x000000000000001d (RUNPATH) Library runpath: [{runpath_lib.parent}]\n"
+    )
+    info = _inspect_with_readelf(monkeypatch, app, {"root": output})
+    assert info.resolved == (("libdemo.so", str(runpath_lib)),)
+
+
+def test_parent_rpath_is_inherited_for_transitive_dependencies(tmp_path, monkeypatch):
+    app = tmp_path / "app"
+    root_lib = tmp_path / "bundle" / "libroot.so"
+    nested_lib = tmp_path / "bundle" / "libnested.so"
+    for path in (app, root_lib, nested_lib):
+        _write_elf(path)
+    root_output = (
+        " Type: DYN (Position-Independent Executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [libroot.so]\n"
+        f" 0x000000000000000f (RPATH) Library rpath: [{root_lib.parent}]\n"
+    )
+    nested_output = (
+        " 0x0000000000000001 (NEEDED) Shared library: [libnested.so]\n"
+    )
+    info = _inspect_with_readelf(
+        monkeypatch,
+        app,
+        {"root": root_output, str(root_lib): nested_output},
+    )
+    assert ("libroot.so", str(root_lib)) in info.resolved
+    assert any(
+        parent == str(root_lib) and name == "libnested.so" and path == str(nested_lib)
+        for parent, name, path in info.transitive_resolved
+    )
+    assert not info.transitive_missing
+
+
+def test_parent_runpath_is_not_inherited_for_transitive_dependencies(tmp_path, monkeypatch):
+    app = tmp_path / "app"
+    root_lib = tmp_path / "runpath" / "libroot.so"
+    nested_lib = tmp_path / "runpath" / "libnested.so"
+    for path in (app, root_lib, nested_lib):
+        _write_elf(path)
+    root_output = (
+        " Type: DYN (Position-Independent Executable file)\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [libroot.so]\n"
+        f" 0x000000000000001d (RUNPATH) Library runpath: [{root_lib.parent}]\n"
+    )
+    nested_output = (
+        " 0x0000000000000001 (NEEDED) Shared library: [libnested.so]\n"
+    )
+    info = _inspect_with_readelf(
+        monkeypatch,
+        app,
+        {"root": root_output, str(root_lib): nested_output},
+    )
+    assert ("libroot.so", str(root_lib)) in info.resolved
+    assert not info.transitive_resolved
+    assert any("libnested.so" in item for item in info.transitive_missing)
