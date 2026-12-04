@@ -25,7 +25,7 @@
 
 ## Publishing
 
-Push a version tag such as `v0.8.0` after merging the matching version bump. The tagged-release workflow builds wheel and source archives, generates checksums, and publishes a GitHub Release. The workflow does not run privileged container tests.
+Push a version tag such as `v0.9.0` after merging the matching version bump. The tagged-release workflow builds wheel and source archives, generates checksums, and publishes a GitHub Release. The workflow does not run privileged container tests.
 
 ## Current release gate
 
