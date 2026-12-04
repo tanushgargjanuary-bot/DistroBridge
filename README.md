@@ -26,8 +26,8 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 - Unprivileged terminal application execution inside both managed userspaces
 - Host package databases and libraries are not modified by Debian package installation
 - XDG application registry with atomic JSON persistence and schema validation
-- Unified native and rootless Debian-container application registration and launch commands
-- DistroBridge-owned desktop entries, launcher wrappers and validated PNG/SVG icon copies
+- Unified native, Debian-container and Fedora application registration and launch commands
+- DistroBridge-owned desktop entries, launcher wrappers and validated PNG/SVG icon copies for all registered backends
 - Structured application diagnostics and approval-gated desktop-entry repair
 - Rootless engine enforcement, CPU/memory/PID limits and isolated IPC/UTS namespaces
 - CI wheel-build validation and optional real-container smoke testing
@@ -131,7 +131,7 @@ RPM packages are installed only inside a dedicated rootless Podman Fedora usersp
 ./bin/distrobridge fedora remove fedora-apps
 ~~~
 
-Each mutating command asks for approval. `--yes` explicitly approves the operation. RPM installation runs DNF inside Fedora; failed installation may leave partial DNF changes in that environment. Fedora environments currently do not support Wayland/PipeWire forwarding or Docker, and Fedora applications cannot yet be registered in the unified application registry.
+Each mutating command asks for approval. `--yes` explicitly approves the operation. RPM installation runs DNF inside Fedora; failed installation may leave partial DNF changes in that environment. Fedora environments currently do not support Wayland/PipeWire forwarding or Docker.
 
 ## Application management
 
@@ -147,6 +147,15 @@ Register an application already installed inside a Debian environment:
 
 ~~~bash
 ./bin/distrobridge apps register --id debian-tool --name "Debian Tool" --backend container --environment debian-stable --executable /usr/bin/example-tool --terminal
+~~~
+
+Register an application installed inside Fedora. Registration verifies the existing rootless Fedora environment and executable; it does not install or modify packages:
+
+~~~bash
+./bin/distrobridge apps register --id fedora-tool --name "Fedora Tool" --backend fedora --environment fedora-apps --executable /usr/bin/example-tool
+./bin/distrobridge apps desktop-install fedora-tool
+./bin/distrobridge apps launch fedora-tool
+./bin/distrobridge apps diagnose fedora-tool
 ~~~
 
 Create a desktop launcher. DistroBridge asks before writing to the user's applications menu:
@@ -168,7 +177,7 @@ Remove a desktop entry or registration. The application artifact and container a
 ./bin/distrobridge apps remove example-app
 ~~~
 
-The registry is stored at `$XDG_DATA_HOME/distrobridge/apps.json` (default `~/.local/share/distrobridge/apps.json`). Desktop entries are written to `$XDG_DATA_HOME/applications`; DistroBridge-owned icons and launcher wrappers live under `$XDG_DATA_HOME/distrobridge`. Registration, desktop integration and removal request approval; `--yes` explicitly approves. Debian container terminal apps request an interactive host TTY. Fedora apps use the dedicated `fedora run` command and are not yet integrated into the application registry.
+The registry is stored at `$XDG_DATA_HOME/distrobridge/apps.json` (default `~/.local/share/distrobridge/apps.json`). Desktop entries are written to `$XDG_DATA_HOME/applications`; DistroBridge-owned icons and launcher wrappers live under `$XDG_DATA_HOME/distrobridge`. Registration, desktop integration and removal request approval; `--yes` explicitly approves. Debian and Fedora container terminal apps request an interactive host TTY. Fedora applications use the same registry, launch, desktop-entry and diagnostic commands as native and Debian-container applications.
 
 Remove an environment and all packages/files stored inside it:
 
@@ -189,7 +198,7 @@ Inspect all registered applications or one application. These commands are read-
 
 The JSON findings include stable diagnostic codes, severity, evidence, and separate flags for diagnosability, repairability, safe automation, and required user action. DistroBridge does not execute applications during diagnosis and never uses `ldd` on inspected files.
 
-The only automated repair in this phase is regeneration of a missing DistroBridge-owned desktop entry for an existing native application payload:
+The only automated repair currently supported is regeneration of a missing DistroBridge-owned desktop entry for an existing native application payload:
 
 ~~~bash
 ./bin/distrobridge apps repair example-app
@@ -269,7 +278,7 @@ Development dependencies are optional and are not runtime dependencies.
 
 Implemented milestones: foundation and CLI; native JAR/AppImage/ELF support; Debian and Fedora rootless-container workflows; RPM metadata inspection; evidence-based dependency analysis; application registry and desktop integration; diagnostics and repair; security hardening; and user-scoped installation/release automation.
 
-Remaining before v1.0: real Wayland/PipeWire protocol tests on a desktop host, manual acceptance on Arch/Omarchy, Debian/Ubuntu and Fedora, Fedora application registry integration, and validation of deeper runtime compatibility. See [RELEASING.md](RELEASING.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+Remaining before v1.0: real Wayland/PipeWire protocol tests on a desktop host, manual acceptance on Arch/Omarchy, Debian/Ubuntu and Fedora, and validation of deeper runtime compatibility. See [RELEASING.md](RELEASING.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 ## License
 
