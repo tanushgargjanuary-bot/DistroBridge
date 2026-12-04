@@ -340,7 +340,7 @@ def analyze_elf_strategy(
     return StrategyReport(
         "native", "high",
         ("ELF architecture, interpreter and declared shared-library requirements appear available.",),
-        info.needed, (), (), (), (), False,
+        tuple(f"{name} => {path}" for name, path in info.resolved), (), (), (), (), False,
         ("Runtime behavior, symbol-version compatibility and optional dlopen dependencies are not guaranteed.",),
     )
 
