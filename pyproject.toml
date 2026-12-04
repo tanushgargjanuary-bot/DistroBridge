@@ -29,5 +29,3 @@ addopts = "-ra"
 line-length = 100
 target-version = "py310"
 
-[tool.ruff.lint.isort]
-known-first-party = ["distrobridge"]
