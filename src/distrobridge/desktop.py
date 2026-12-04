@@ -101,12 +101,13 @@ def _copy_icon(source: str | None, destination: Path) -> str | None:
     owner_file = target.with_suffix(target.suffix + ".owner")
     if target.is_symlink() or owner_file.is_symlink():
         raise ValueError(f"Refusing to replace symlinked icon asset: {target}")
+    expected_owner = f"X-DistroBridge-Managed=true\nX-DistroBridge-Id={destination.name}\n"
+    if owner_file.exists():
+        if not owner_file.is_file() or owner_file.read_text(encoding="utf-8") != expected_owner:
+            raise PermissionError(f"Icon ownership marker does not match: {target}")
     if target.exists():
         if not owner_file.is_file():
             raise FileExistsError(f"Refusing to overwrite an icon not owned by DistroBridge: {target}")
-        owner = owner_file.read_text(encoding="utf-8")
-        if owner != f"X-DistroBridge-Managed=true\nX-DistroBridge-Id={destination.name}\n":
-            raise PermissionError(f"Icon ownership marker does not match: {target}")
         if target.resolve() == resolved:
             return str(target)
     fd, temporary = tempfile.mkstemp(prefix=f".{target.name}-", dir=target.parent)
