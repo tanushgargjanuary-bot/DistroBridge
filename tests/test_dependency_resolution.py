@@ -131,3 +131,14 @@ def test_elf_architecture_mismatch_is_blocked():
         "/tmp/fake", host_architecture="x86_64", inspector=lambda _: info
     )
     assert report.strategy == "blocked"
+
+
+def test_architecture_qualified_dependency_remains_unknown():
+    inventory = HostInventory("omarchy", "x86_64", "pacman", (("glibc", "2.42-1"),), True)
+    report = analyze_debian_dependencies(
+        _package(dependencies=((Dependency("libc6", qualifier="any"),),)),
+        inventory,
+    )
+    assert report.strategy == "unknown"
+    assert report.unknown == ("libc6",)
+    assert "qualifiers" in report.dependencies[0].reason
