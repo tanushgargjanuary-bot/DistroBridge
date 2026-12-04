@@ -240,3 +240,50 @@ def test_origin_token_uses_absolute_directory_for_relative_executable_path(tmp_p
     )
     info = _inspect_with_readelf(monkeypatch, app, {"root": output})
     assert info.resolved == (("$ORIGIN/libdemo.so", str(library.resolve())),)
+
+
+def test_origin_runpath_is_absolute_for_relative_executable_path(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    app = Path("bin/app")
+    library = Path("bin/lib/libdemo.so")
+    _write_elf(app)
+    _write_elf(library)
+    output = (
+        " Type: DYN (Position-Independent executable file)\\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [libdemo.so]\\n"
+        " 0x000000000000001d (RUNPATH) Library runpath: [$ORIGIN/lib]\\n"
+    )
+    info = _inspect_with_readelf(monkeypatch, app, {"root": output})
+    assert info.resolved == (("libdemo.so", str(library.resolve())),)
+    assert not info.missing
+
+
+def test_transitive_origin_rpath_is_absolute_for_relative_executable_path(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    app = Path("bin/app")
+    root_lib = Path("bundle/libroot.so")
+    nested_lib = Path("bundle/nested/libnested.so")
+    for path in (app, root_lib, nested_lib):
+        _write_elf(path)
+    root_output = (
+        " Type: DYN (Position-independent executable file)\\n"
+        " 0x0000000000000001 (NEEDED) Shared library: [libroot.so]\\n"
+        " 0x000000000000000f (RPATH) Library rpath: [$ORIGIN/../bundle]\\n"
+    )
+    nested_output = (
+        " 0x0000000000000001 (NEEDED) Shared library: [libnested.so]\\n"
+        " 0x000000000000000f (RPATH) Library rpath: [$ORIGIN/nested]\\n"
+    )
+    info = _inspect_with_readelf(
+        monkeypatch,
+        app,
+        {"root": root_output, str(root_lib.resolve()): nested_output},
+    )
+    assert info.resolved == (("libroot.so", str(root_lib.resolve())),)
+    assert any(
+        parent == str(root_lib.resolve())
+        and name == "libnested.so"
+        and path == str(nested_lib.resolve())
+        for parent, name, path in info.transitive_resolved
+    )
+    assert not info.transitive_missing
