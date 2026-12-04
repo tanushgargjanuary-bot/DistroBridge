@@ -622,6 +622,11 @@ def _elf_compatibility_checks(
         direct_status = "fail"
     elif not info.needed:
         direct_status = "not_applicable"
+    elif any(
+        "Relative DT_NEEDED path depends on runtime working directory" in warning
+        for warning in info.warnings
+    ):
+        direct_status = "unknown"
     elif not any(
         "readelf" in warning.lower() for warning in info.warnings
     ):
@@ -656,8 +661,16 @@ def _elf_compatibility_checks(
         CompatibilityCheck("architecture", architecture_status, architecture_detail),
         CompatibilityCheck("cpu_isa", isa_status, isa_detail),
         CompatibilityCheck("interpreter", interpreter_status, interpreter_detail),
-        CompatibilityCheck("direct_libraries", direct_status,
-                           "Direct DT_NEEDED library resolution.", info.missing),
+        CompatibilityCheck(
+            "direct_libraries",
+            direct_status,
+            "Direct DT_NEEDED library resolution.",
+            info.missing
+            + tuple(
+                warning for warning in info.warnings
+                if "Relative DT_NEEDED path depends on runtime working directory" in warning
+            ),
+        ),
         CompatibilityCheck("transitive_libraries", transitive_status,
                            "Bounded recursive DT_NEEDED dependency closure.",
                            info.transitive_missing
