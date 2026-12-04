@@ -6,6 +6,7 @@ import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
+from distrobridge.session import discover_host_session
 from distrobridge.containers import (
     ContainerEngine,
     Environment,
