@@ -4,9 +4,9 @@ from __future__ import annotations
 import os
 import platform
 import subprocess
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Sequence
 
 from distrobridge.config import load_config
 from distrobridge.detection import detect_file
