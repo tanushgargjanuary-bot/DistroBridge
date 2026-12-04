@@ -10,6 +10,7 @@ from distrobridge.containers import (
     environment_container_name,
     install_deb,
     run_application,
+    _validate_forwarded_session,
 )
 
 
