@@ -222,3 +222,12 @@ def test_fedora_run_forwards_terminal_and_working_directory(monkeypatch):
     assert "--interactive" in command
     assert "--tty" in command
     assert command[command.index("--workdir") + 1] == "/opt/demo"
+
+
+def test_validate_fedora_executable_rejects_traversal(monkeypatch):
+    from distrobridge.fedora import validate_fedora_executable
+
+    with pytest.raises(ValueError, match="allowed application directory"):
+        validate_fedora_executable(
+            ENGINE, "container", "/usr/bin/../etc/passwd",
+        )
