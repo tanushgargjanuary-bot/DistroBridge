@@ -18,7 +18,7 @@ This document separates implemented code paths from environments that have actua
 | Fedora RPM installation | DNF package installation tested in real Fedora container; local RPM copy/install covered by unit mocks | Arbitrary third-party RPM acceptance pending | Partial |
 | Rootless Debian container lifecycle | Dedicated Ubuntu CI job passed with rootless Podman | Manual target-host acceptance still pending | CI-covered; host-pending |
 | Debian/Ubuntu host | Ubuntu CI runner with rootless Podman lifecycle and socket-mount tests | Manual acceptance not recorded | CI-covered; manual host-pending |
-| Arch/Omarchy host | No Arch CI job | Manual acceptance not recorded | Unverified |
+| Arch Linux userspace | Dedicated Arch container CI runs full lint/tests and queries the live pacman database | Does not validate the host kernel, Omarchy customizations, desktop session or host container engine | Userspace CI-covered; host-unverified |
 | Wayland forwarding | Ubuntu CI mounted a dummy Unix socket with rootless Podman and verified mapped ownership; no compositor protocol test | Real-host GUI smoke test pending | Mount CI-covered; GUI host-pending |
 | PipeWire forwarding | Ubuntu CI mounted a dummy Unix socket with rootless Podman and verified mapped ownership; no audio protocol test | Real-host audio smoke test pending | Mount CI-covered; audio host-pending |
 | X11 / PulseAudio / DBus / portals | Not implemented | Not tested | Unsupported |

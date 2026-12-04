@@ -40,6 +40,27 @@ jobs:
           sh ./uninstall.sh
           test ! -e "$DISTROBRIDGE_PREFIX/bin/distrobridge"
 
+  arch-userspace:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Arch Python toolchain
+        run: pacman -Syu --noconfirm --needed ca-certificates git python python-pip
+      - name: Create isolated Python environment
+        run: python -m venv .venv
+      - name: Install project test dependencies
+        run: .venv/bin/python -m pip install -e ".[dev]"
+      - name: Run lint and full test suite
+        run: |
+          .venv/bin/ruff check .
+          .venv/bin/pytest
+      - name: Verify live Arch package inventory
+        env:
+          DISTROBRIDGE_ARCH_CONTAINER_TESTS: "1"
+        run: .venv/bin/pytest -q tests/test_arch_container_integration.py
+
   rootless-podman-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 20

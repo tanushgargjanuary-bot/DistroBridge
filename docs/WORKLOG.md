@@ -28,5 +28,15 @@
 - **Goal:** Ensure `$ORIGIN` and `${ORIGIN}` in root and transitive RPATH/RUNPATH entries resolve against the declaring ELF object's absolute directory.
 - **Changes:** Centralized supported ORIGIN token expansion, normalized declaring-object directories with `Path.resolve()`, and kept unresolved tokens or path-resolution errors unknown.
 - **Tests added:** Root RUNPATH and transitive RPATH resolution when the executable is inspected through a relative path.
-- **Validation:** Pending CI on the phase branch. No Arch/Omarchy host acceptance is claimed.
-- **Next:** Review the complete diff, run Ruff, Python 3.10–3.13 tests and rootless Podman CI, then merge only if all required checks pass.
+- **Validation:** Ruff, pytest on Python 3.10–3.13 and rootless Podman CI passed.
+- **Result:** Merged as PR #27. Arch/Omarchy host acceptance remains outstanding.
+
+## 2026-12-04 — Phase 28: Arch Linux userspace CI
+
+- **Goal:** Add a real Arch userspace validation path for DistroBridge's pacman inventory and supported Python runtime.
+- **Changes:** Add an Arch Linux container job that installs the current Arch Python toolchain, runs Ruff and the full test suite, then queries the live pacman database through `collect_host_inventory`.
+- **Safety:** The integration test is explicitly gated to the Arch CI job. Package installation occurs only inside the disposable CI container. No host package database is changed.
+- **Limitations:** Arch userspace CI does not validate the host kernel, Omarchy customizations, host compositor/audio protocols or host container engine.
+- **Validation:** Arch Linux container CI passed on the current Arch Python, including Ruff, the full suite and live `pacman -Q` inventory. Python 3.10–3.13 matrix and rootless Debian/Fedora Podman jobs also passed.
+- **Additional defect fixed:** The new environment exposed that unsafe working-directory validation occurred after Podman inspection. Validation now runs before any container command; a regression test asserts no engine call occurs for invalid input.
+- **Result:** Merged as PR #28. Manual Omarchy acceptance remains outstanding.

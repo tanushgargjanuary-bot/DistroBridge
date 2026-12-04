@@ -86,9 +86,14 @@ def test_run_application_verifies_debian_and_streams_arguments(monkeypatch):
     assert captured["kwargs"] == {"check": False, "timeout": 3600}
 
 
-def test_run_application_rejects_unsafe_working_directory():
+def test_run_application_rejects_unsafe_working_directory_before_engine_calls(monkeypatch):
     engine = ContainerEngine("/usr/bin/podman", "podman", "5.0", True)
-    with pytest.raises(ValueError):
+
+    def unexpected_engine_call(*args, **kwargs):
+        pytest.fail("invalid working directory must be rejected before container inspection")
+
+    monkeypatch.setattr("distrobridge.containers.subprocess.run", unexpected_engine_call)
+    with pytest.raises(ValueError, match="safe absolute path"):
         run_application(
             engine, "distrobridge-test", "/usr/bin/demo",
             working_directory="/home/../etc",
