@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import tempfile
 import uuid
 from pathlib import Path
@@ -94,7 +95,6 @@ def test_real_rootless_fedora_build_inspect_install_and_execute_rpm(monkeypatch)
 
             from distrobridge.apps import (
                 install_app_desktop,
-                launch_application,
                 register_container,
                 remove_application,
             )
@@ -108,7 +108,12 @@ def test_real_rootless_fedora_build_inspect_install_and_execute_rpm(monkeypatch)
                 installed_app = install_app_desktop(app.app_id)
                 desktop_path = Path(installed_app.desktop_entry or "")
                 assert desktop_path.is_file()
-                assert launch_application(app.app_id) == 0
+                launcher = desktop_path.parent.parent / "launchers" / app.app_id
+                assert launcher.is_file()
+                launched = subprocess.run(
+                    [str(launcher)], capture_output=True, text=True, timeout=60, check=False,
+                )
+                assert launched.returncode == 0, launched.stderr
                 remove_application(app.app_id)
                 assert not desktop_path.exists()
     finally:
