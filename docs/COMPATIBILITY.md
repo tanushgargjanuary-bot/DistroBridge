@@ -14,8 +14,9 @@ This document separates implemented code paths from environments that have actua
 | Rootless Debian container lifecycle | Opt-in test exists; not run in standard CI | Must be run on target host | Unverified until recorded |
 | Debian/Ubuntu host | Ubuntu CI runner only | Manual acceptance not recorded | Unverified |
 | Arch/Omarchy host | No Arch CI job | Manual acceptance not recorded | Unverified |
-| Wayland/X11 GUI forwarding | Not implemented | Not tested | Unsupported |
-| PipeWire/PulseAudio forwarding | Not implemented | Not tested | Unsupported |
+| Wayland forwarding | Opt-in socket validation/mounting implemented; no real desktop CI | Real-host GUI smoke test pending | Implemented; host-unverified |
+| PipeWire forwarding | Opt-in socket validation/mounting implemented; no real audio CI | Real-host audio smoke test pending | Implemented; host-unverified |
+| X11 / PulseAudio / DBus / portals | Not implemented | Not tested | Unsupported |
 | Cross-architecture emulation | Not implemented | Not tested | Unsupported |
 
 ## Host acceptance procedure
@@ -44,4 +45,4 @@ No manually verified Arch/Omarchy or Debian/Ubuntu host results are currently re
 - Containers share the host kernel and are not a complete security boundary.
 - Native ELF checks do not prove symbol-version compatibility, runtime dlopen behavior, or every environment-dependent library requirement.
 - Package-name mappings are candidates, not ABI proof.
-- GUI and audio forwarding are intentionally not claimed as supported.
+- Wayland and PipeWire forwarding require rootless Podman and explicit environment-creation flags. A real-host GUI/audio smoke test is still required before v1.0. X11, PulseAudio, DBus, portals, clipboard and GPU acceleration are unsupported.
