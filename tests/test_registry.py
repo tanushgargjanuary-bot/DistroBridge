@@ -91,3 +91,15 @@ def test_container_executable_path_traversal_rejected(tmp_path):
     )
     with pytest.raises(ValueError, match="allowed absolute"):
         register_application(app, tmp_path / "apps.json")
+
+
+def test_fedora_application_backend_round_trips_without_schema_change(tmp_path):
+    path = tmp_path / "apps.json"
+    app = Application(
+        "fedora-demo", "Fedora Demo", "fedora",
+        environment="fedora-apps", executable="/usr/bin/demo",
+    )
+    register_application(app, path)
+    assert get_application("fedora-demo", path) == app
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert payload["schema_version"] == 1
