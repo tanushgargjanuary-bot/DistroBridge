@@ -19,7 +19,9 @@ DEFAULT_FEDORA_IMAGE = "quay.io/fedora/fedora:45"
 
 
 def _validate_fedora_engine(engine: ContainerEngine) -> None:
-    _validate_fedora_engine(engine)
+    _validate_engine(engine)
+    if engine.kind != "podman":
+        raise PermissionError("RPM/Fedora environments currently require rootless Podman")
 
 
 def _assert_fedora(engine: ContainerEngine, container_name: str) -> None:
@@ -37,9 +39,7 @@ def create_fedora_environment(
 ) -> Environment:
     if not approved:
         raise PermissionError("Creating a Fedora environment requires explicit approval")
-    _validate_engine(engine)
-    if engine.kind != "podman":
-        raise PermissionError("RPM/Fedora environments currently require rootless Podman")
+    _validate_fedora_engine(engine)
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}", image):
         raise ValueError("Invalid Fedora image reference")
 
