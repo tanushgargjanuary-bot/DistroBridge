@@ -12,6 +12,8 @@ from pathlib import Path, PurePosixPath
 MAX_JAR_ARCHIVE_SIZE = 512 * 1024 * 1024
 MAX_JAR_ENTRIES = 100_000
 MAX_JAR_MANIFEST_SIZE = 1024 * 1024
+MAX_ELF_VERSION_OUTPUT = 2 * 1024 * 1024
+MAX_VERSIONED_LIBRARIES = 128
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,9 @@ class ElfInfo:
     runpath: tuple[str, ...] = ()
     resolved: tuple[tuple[str, str], ...] = ()
     incompatible: tuple[tuple[str, str], ...] = ()
+    version_missing: tuple[tuple[str, str], ...] = ()
+    version_unknown: tuple[str, ...] = ()
+    version_checked: bool = True
 
 
 @dataclass(frozen=True)
@@ -61,6 +66,54 @@ def _library_matches_elf(path: str, elf_class: int, data: int, machine: int) -> 
         return False
 
 
+def parse_elf_version_requirements(output: str) -> dict[str, tuple[str, ...]]:
+    """Extract required symbol-version names grouped by their ELF dependency."""
+    requirements: dict[str, set[str]] = {}
+    current_file: str | None = None
+    in_needs = False
+    for line in output.splitlines():
+        if "Version needs section" in line:
+            in_needs = True
+            current_file = None
+            continue
+        if line.startswith("Version ") and "section" in line:
+            in_needs = False
+            current_file = None
+            continue
+        if not in_needs:
+            continue
+        file_match = re.search(r"\bFile:\s*(\S+)", line)
+        if file_match:
+            current_file = file_match.group(1)
+            requirements.setdefault(current_file, set())
+        name_match = re.search(r"\bName:\s*(\S+)", line)
+        flags_match = re.search(r"\bFlags:\s*(\S+)", line)
+        if name_match and current_file:
+            # Missing weak version requirements do not make the loader reject the binary.
+            if flags_match and "WEAK" in flags_match.group(1):
+                continue
+            requirements[current_file].add(name_match.group(1))
+    return {name: tuple(sorted(versions)) for name, versions in requirements.items()}
+
+
+def parse_elf_version_definitions(output: str) -> set[str]:
+    """Extract version names exported by an ELF shared library."""
+    definitions: set[str] = set()
+    in_definitions = False
+    for line in output.splitlines():
+        if "Version definition section" in line:
+            in_definitions = True
+            continue
+        if line.startswith("Version ") and "section" in line:
+            in_definitions = False
+            continue
+        if in_definitions:
+            name_match = re.search(r"\bName:\s*(\S+)", line)
+            if name_match:
+                definitions.add(name_match.group(1))
+    return definitions
+
+
 def inspect_elf(path: str | Path) -> ElfInfo:
     target = Path(path).expanduser()
     with target.open("rb") as stream:
@@ -82,6 +135,9 @@ def inspect_elf(path: str | Path) -> ElfInfo:
     runpath: tuple[str, ...] = ()
     resolved: list[tuple[str, str]] = []
     incompatible: list[tuple[str, str]] = []
+    version_missing: list[tuple[str, str]] = []
+    version_unknown: list[str] = []
+    version_checked = True
     static = True
     warnings: list[str] = []
     readelf = shutil.which("readelf")
@@ -174,12 +230,64 @@ def inspect_elf(path: str | Path) -> ElfInfo:
                 missing = tuple(unresolved)
         elif result is not None:
             warnings.append("readelf could not fully inspect program headers/dynamic section")
+        if result is not None and result.returncode == 0 and needed and resolved:
+            try:
+                version_result = subprocess.run(
+                    [readelf, "--version-info", str(target)],
+                    capture_output=True, text=True, check=False, timeout=10,
+                )
+            except subprocess.TimeoutExpired:
+                version_result = None
+            if (
+                version_result is None
+                or version_result.returncode != 0
+                or len(version_result.stdout) + len(version_result.stderr) > MAX_ELF_VERSION_OUTPUT
+            ):
+                version_checked = False
+                warnings.append("ELF symbol-version requirements could not be inspected")
+            else:
+                requirements = parse_elf_version_requirements(version_result.stdout)
+                if len(requirements) > MAX_VERSIONED_LIBRARIES:
+                    version_checked = False
+                    warnings.append("ELF symbol-version dependency count exceeds the inspection limit")
+                else:
+                    resolved_paths = dict(resolved)
+                    for soname, required_versions in requirements.items():
+                        library_path = resolved_paths.get(soname)
+                        if not library_path:
+                            continue
+                        try:
+                            library_result = subprocess.run(
+                                [readelf, "--version-info", library_path],
+                                capture_output=True, text=True, check=False, timeout=10,
+                            )
+                        except subprocess.TimeoutExpired:
+                            library_result = None
+                        if (
+                            library_result is None
+                            or library_result.returncode != 0
+                            or len(library_result.stdout) + len(library_result.stderr) > MAX_ELF_VERSION_OUTPUT
+                        ):
+                            version_checked = False
+                            version_unknown.append(soname)
+                            continue
+                        definitions = parse_elf_version_definitions(library_result.stdout)
+                        if not definitions and required_versions:
+                            version_checked = False
+                            version_unknown.append(soname)
+                            continue
+                        version_missing.extend(
+                            (soname, version)
+                            for version in required_versions
+                            if version not in definitions
+                        )
     else:
         warnings.append("readelf unavailable; shared-library dependencies and interpreter are unknown")
     return ElfInfo(
         32 if elf_class == 1 else 64, endian, _elf_machine(machine), interpreter,
         needed, static, bool(readelf), elf_type, missing, tuple(warnings),
         rpath, runpath, tuple(resolved), tuple(incompatible),
+        tuple(version_missing), tuple(version_unknown), version_checked,
     )
 
 
