@@ -2,8 +2,8 @@
 
 **Product:** DistroBridge — cross-distribution Linux application compatibility manager  
 **Current release line:** 0.10.0 preview  
-**Default branch baseline:** `main` at `e6e3ee3343a37583c032e4b20cf90b00186d2e69` before Phase 27  
-**Current work:** Phase 27 — absolute `$ORIGIN` search-path normalization (`phase-27-origin-search-path-normalization`)
+**Default branch baseline:** `main` at `7c44cb559b61823e7ceec2aec55cfc2dc76348de` before Phase 28  
+**Current work:** Phase 28 — Arch Linux userspace CI (`phase-28-arch-userspace-ci`)
 
 ## Implemented capabilities
 
@@ -12,6 +12,7 @@
 - ELF architecture, byte-order, ABI class, CPU ISA, interpreter, direct/transitive dependency and symbol-version preflight.
 - Bounded ELF dependency traversal with loader search-order, RPATH/RUNPATH inheritance and conservative `DT_NEEDED` pathname handling.
 - Rootless Debian and Fedora container workflows, registry, desktop integration and diagnostics.
+- Arch Linux userspace CI with live pacman inventory verification; actual Arch/Omarchy host acceptance remains separate.
 
 ## Safety boundaries
 
@@ -23,11 +24,11 @@
 
 ## Current change
 
-Phase 25 is merged and CI-validated: slash-containing `DT_NEEDED` entries are treated as pathnames; absolute paths are checked exactly and relative paths remain unknown when runtime working-directory context is unavailable. Phase 26 is merged and CI-validated: `$ORIGIN`/`${ORIGIN}` expansion is supported in slash-containing `DT_NEEDED` pathnames. Phase 27 normalizes ORIGIN expansion in root and transitive RPATH/RUNPATH entries to absolute declaring-object directories, including when the inspected executable path is relative. Phase 27 CI is pending.
+Phase 25 is merged and CI-validated: slash-containing `DT_NEEDED` entries are treated as pathnames; absolute paths are checked exactly and relative paths remain unknown when runtime working-directory context is unavailable. Phase 26 is merged and CI-validated: `$ORIGIN`/`${ORIGIN}` expansion is supported in slash-containing `DT_NEEDED` pathnames. Phase 27 is merged and CI-validated: ORIGIN expansion in root and transitive RPATH/RUNPATH entries is normalized to absolute declaring-object directories, including when the inspected executable path is relative. Phase 28 adds Arch Linux userspace CI and live pacman inventory verification. It does not substitute for Omarchy host acceptance.
 
 ## Next actions
 
-1. Complete Phase 27 unit and CI validation.
+1. Complete Phase 28 Arch userspace CI validation.
 2. Merge only after reviewing the complete diff and test evidence.
 3. Run the documented Arch/Omarchy host acceptance procedure and record exact results.
 4. Continue loader-model coverage only where the dynamic-loader semantics can be represented conservatively.
