@@ -2,9 +2,9 @@
 
 **An intelligent cross-distribution Linux application compatibility manager.**
 
-DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian package needs a Debian userspace, DistroBridge can use an isolated rootless container instead of modifying the host distribution.
+DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian or RPM package needs its native userspace, DistroBridge can use an isolated rootless Debian or Fedora container instead of modifying the host distribution.
 
-> **Status: v0.8.0 preview.** Core inspection, Debian-container workflows, application registration, diagnostics, user-level installation, and opt-in Wayland/PipeWire forwarding are implemented. Real desktop protocol tests and multi-distribution host acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
+> **Status: v0.9.0 preview.** Core inspection, Debian-container workflows, application registration, diagnostics, user-level installation, and opt-in Wayland/PipeWire forwarding are implemented. Real desktop protocol tests and multi-distribution host acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
 
 ## Capabilities
 
@@ -21,8 +21,9 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 - Explainable native/container/blocked/unknown strategy analysis for ELF binaries and Debian packages
 - JSON compatibility reports with satisfied, missing, conflicting and unknown evidence
 - Rootless Podman (preferred) or rootless Docker detection
-- Persistent Debian stable-slim environments with explicit create/install/remove approval
-- Package installation and terminal application execution inside the container
+- Persistent Debian stable-slim and Fedora 45 environments with explicit create/install/remove approval
+- APT-based Debian and DNF-based Fedora package installation inside rootless containers
+- Unprivileged terminal application execution inside both managed userspaces
 - Host package databases and libraries are not modified by Debian package installation
 - XDG application registry with atomic JSON persistence and schema validation
 - Unified native and rootless Debian-container application registration and launch commands
@@ -204,7 +205,7 @@ The command requests approval; use `--yes` only when explicitly approving the wr
 - No host root filesystem or broad host directory mounts are added.
 - A Debian environment has bridge networking so APT can retrieve packages. This is an explicit network-enabled environment, not an offline sandbox.
 - Package inspection reads only the control archive. It does not extract or execute package payloads or maintainer scripts on the host.
-- Package installation runs inside the Debian container after explicit approval.
+- APT package installation runs inside Debian; DNF/RPM installation runs inside Fedora after explicit approval. RPM maintainer scripts execute inside the container, never on the host.
 - Terminal-only execution uses container UID 65534. With explicit Wayland/PipeWire forwarding, UID 65534 is mapped to the host user inside the rootless user namespace and receives only the selected socket mounts. Applications can interact with those exposed services; this is not a hostile-code sandbox.
 - Package-install temporary files are removed after the operation. A failed APT install may still leave partial package-manager changes; inspect dpkg state before retrying.
 
@@ -217,7 +218,7 @@ Containers are not a complete security boundary for hostile software. Do not run
 - The control archive parser currently supports gzip, xz and bzip2 compression; zstd-compressed control archives are not yet supported.
 - Debian stable-slim and Fedora 45 are the supported managed userspaces. Other distributions and cross-architecture emulation are not supported.
 - RPM inspection is bounded and read-only; Fedora installation is rootless-Podman-only. The RPM payload is copied into Fedora and installed by DNF; RPM maintainer scripts run inside that container, not on the host.
-- GUI support is limited to opt-in Wayland socket forwarding; PipeWire audio is separately opt-in. X11, PulseAudio socket forwarding, DBus, portals, clipboard and GPU acceleration are unsupported. A working socket does not guarantee that an application's toolkit dependencies are installed.
+- GUI support is limited to opt-in Wayland socket forwarding; PipeWire audio is separately opt-in. Fedora GUI/audio forwarding is not implemented. X11, PulseAudio socket forwarding, DBus, portals, clipboard and GPU acceleration are unsupported. A working socket does not guarantee that an application's toolkit dependencies are installed.
 - Icons are supplied by the user in this phase; automatic icon extraction from Debian package payloads is not implemented.
 - The application registry and desktop integration are user-scoped. Removing an app registration does not uninstall its package or delete its application artifact.
 - Applications that need kernel modules, host drivers, privileged services, or special hardware access may not work in a container.
@@ -264,7 +265,7 @@ Development dependencies are optional and are not runtime dependencies.
 
 Implemented milestones: foundation and CLI; native JAR/AppImage/ELF support; Debian and Fedora rootless-container workflows; RPM metadata inspection; evidence-based dependency analysis; application registry and desktop integration; diagnostics and repair; security hardening; and user-scoped installation/release automation.
 
-Remaining before v1.0: real Wayland/PipeWire protocol tests on a desktop host, manual acceptance on Arch/Omarchy and Debian/Ubuntu, and validation of deeper runtime compatibility. See [RELEASING.md](RELEASING.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+Remaining before v1.0: real Wayland/PipeWire protocol tests on a desktop host, manual acceptance on Arch/Omarchy, Debian/Ubuntu and Fedora, Fedora application registry integration, and validation of deeper runtime compatibility. See [RELEASING.md](RELEASING.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 ## License
 
