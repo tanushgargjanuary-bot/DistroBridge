@@ -17,6 +17,7 @@
 - [ ] ./scripts/acceptance.sh passes on each release-candidate host.
 - [ ] ./scripts/acceptance.sh --real-container passes on a real Linux host with rootless Podman or Docker.
 - [ ] At least one Arch-based host and one Debian/Ubuntu host are tested manually; record exact distro, version, kernel, engine and results in docs/COMPATIBILITY.md.
+- [ ] Wayland GUI and PipeWire audio smoke tests pass on at least one real host with rootless Podman.
 - [ ] No unresolved critical/high-severity security issues.
 - [ ] Release notes describe breaking changes and migration steps.
 
