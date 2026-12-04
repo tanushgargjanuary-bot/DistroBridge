@@ -1,0 +1,57 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from distrobridge import apps
+from distrobridge.registry import Application
+
+
+def test_native_launch_preserves_argument_boundaries_and_cwd(monkeypatch):
+    app = Application(
+        "demo", "Demo", "native", artifact_path="/tmp/demo",
+        arguments=("saved argument",), working_directory="/tmp",
+    )
+    monkeypatch.setattr(apps, "get_application", lambda _: app)
+    monkeypatch.setattr(apps, "plan_execution", lambda path: "plan")
+    captured = {}
+
+    def execute(plan, arguments, **kwargs):
+        captured.update(plan=plan, arguments=arguments, kwargs=kwargs)
+        return 17
+
+    monkeypatch.setattr(apps, "execute_plan", execute)
+    assert apps.launch_application("demo", ["runtime arg", "--flag"]) == 17
+    assert captured["arguments"] == ("saved argument", "runtime arg", "--flag")
+    assert captured["kwargs"]["cwd"] == Path("/tmp")
+
+
+def test_container_launch_uses_rootless_backend_and_workdir(monkeypatch):
+    app = Application(
+        "demo", "Demo", "container", environment="debian-stable",
+        executable="/usr/bin/demo", arguments=("saved",), working_directory="/home/demo",
+    )
+    engine = object()
+    monkeypatch.setattr(apps, "get_application", lambda _: app)
+    monkeypatch.setattr(apps, "detect_container_engine", lambda: engine)
+    captured = {}
+
+    def run(engine_arg, container, executable, arguments, **kwargs):
+        captured.update(engine=engine_arg, container=container, executable=executable, arguments=arguments, kwargs=kwargs)
+        return 0
+
+    monkeypatch.setattr(apps, "run_application", run)
+    assert apps.launch_application("demo", ["extra"]) == 0
+    assert captured["executable"] == "/usr/bin/demo"
+    assert captured["arguments"] == ("saved", "extra")
+    assert captured["kwargs"]["working_directory"] == "/home/demo"
+
+
+def test_unavailable_application_does_not_launch(monkeypatch):
+    app = Application("demo", "Demo", "native", artifact_path="/tmp/demo", installed=False)
+    monkeypatch.setattr(apps, "get_application", lambda _: app)
+    try:
+        apps.launch_application("demo")
+    except RuntimeError as exc:
+        assert "unavailable" in str(exc)
+    else:
+        raise AssertionError("Expected unavailable application to be rejected")
