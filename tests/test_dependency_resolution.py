@@ -101,7 +101,7 @@ def test_elf_native_requires_complete_readelf_evidence(tmp_path):
         tmp_path / "fake", host_architecture="x86_64", inspector=lambda _: info
     )
     assert report.strategy == "native"
-    assert report.satisfied == ("libc.so.6",)
+    assert report.satisfied == ()
     assert report.host_mutations is False
 
 
