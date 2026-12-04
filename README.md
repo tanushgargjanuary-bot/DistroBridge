@@ -4,7 +4,7 @@
 
 DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian or RPM package needs its native userspace, DistroBridge can use an isolated rootless Debian or Fedora container instead of modifying the host distribution.
 
-> **Status: v0.9.0 preview.** Core inspection, Debian-container workflows, application registration, diagnostics, user-level installation, and opt-in Wayland/PipeWire forwarding are implemented. Real desktop protocol tests and multi-distribution host acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
+> **Status: v0.9.0 preview.** Core inspection, Debian and Fedora container workflows, application registration, diagnostics, user-level installation, and opt-in Debian Wayland/PipeWire forwarding are implemented. Real desktop protocol tests and multi-distribution host acceptance remain outstanding; see [RELEASING.md](RELEASING.md) before treating this as v1.0.
 
 ## Capabilities
 
@@ -52,6 +52,7 @@ You can also run directly from a checkout with `./bin/distrobridge`.
 - readelf from binutils recommended for ELF dependency inspection
 - Java runtime only for running JAR applications
 - Rootless Podman (required for Fedora/RPM) or rootless Docker for Debian compatibility
+- Fedora RPM workflows require rootless Podman and `slirp4netns`; Debian supports rootless Podman or rootless Docker
 - Wayland/PipeWire forwarding requires rootless Podman with bind-mount glob support
 
 ## Run from a checkout
@@ -198,12 +199,12 @@ The command requests approval; use `--yes` only when explicitly approving the wr
 
 ## Container security model
 
-- Only rootless Podman or rootless Docker is accepted. Rootful daemons are rejected.
+- Only rootless Podman or rootless Docker is accepted. Rootful daemons are rejected. Fedora/RPM workflows require rootless Podman.
 - Containers are not privileged; all Linux capabilities are dropped by default and no-new-privileges is enabled.
 - Managed containers have CPU, memory, swap and PID limits, private IPC/UTS namespaces, and an init process.
 - Every container operation checks that the selected engine is rootless.
 - No host root filesystem or broad host directory mounts are added.
-- A Debian environment has bridge networking so APT can retrieve packages. This is an explicit network-enabled environment, not an offline sandbox.
+- Debian environments use bridge networking for APT. Fedora environments use `slirp4netns` networking for DNF. Both are network-enabled environments, not offline sandboxes.
 - Package inspection reads only the control archive. It does not extract or execute package payloads or maintainer scripts on the host.
 - APT package installation runs inside Debian; DNF/RPM installation runs inside Fedora after explicit approval. RPM maintainer scripts execute inside the container, never on the host.
 - Terminal-only execution uses container UID 65534. With explicit Wayland/PipeWire forwarding, UID 65534 is mapped to the host user inside the rootless user namespace and receives only the selected socket mounts. Applications can interact with those exposed services; this is not a hostile-code sandbox.
@@ -241,7 +242,10 @@ This reports host details, runs the test suite, and verifies user install/reinst
 
 ~~~bash
 ./scripts/acceptance.sh --real-container
+./scripts/acceptance.sh --real-fedora
 ~~~
+
+The Fedora acceptance test creates a temporary Fedora 45 container, builds a small local RPM, inspects it on the host, installs it through DNF, launches its executable as UID 65534, and removes the container. It requires rootless Podman and `slirp4netns`.
 
 For an actual connection test against the active Wayland compositor and PipeWire server, use this only on a trusted, active desktop session. It installs client utilities in a temporary Debian container and exposes the requested sockets to that container:
 
