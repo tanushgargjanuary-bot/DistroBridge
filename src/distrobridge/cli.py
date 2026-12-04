@@ -28,7 +28,8 @@ from distrobridge.dependency_resolution import (
     analyze_elf_strategy,
     collect_host_inventory,
     strategy_dict,
-)\nfrom distrobridge.detection import detect_file
+)
+from distrobridge.detection import detect_file
 from distrobridge.engine import execute_plan, plan_execution
 from distrobridge.inspection import as_dict, inspect_elf, inspect_jar
 from distrobridge.runtimes import discover_java, runtime_dict
