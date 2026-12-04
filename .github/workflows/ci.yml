@@ -27,3 +27,14 @@ jobs:
       - run: ruff check .
       - run: pytest
       - run: python -m pip wheel . --no-deps --wheel-dir dist
+      - name: Test user installation and removal
+        if: matrix.python-version == '3.13'
+        env:
+          DISTROBRIDGE_PREFIX: ${{ runner.temp }}/distrobridge-prefix
+        run: |
+          sh ./install.sh
+          "$DISTROBRIDGE_PREFIX/bin/distrobridge" --version
+          "$DISTROBRIDGE_PREFIX/bin/distrobridge" doctor --json
+          sh ./install.sh
+          sh ./uninstall.sh
+          test ! -e "$DISTROBRIDGE_PREFIX/bin/distrobridge"
