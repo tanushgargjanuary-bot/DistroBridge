@@ -239,7 +239,7 @@ def create_environment(
             "--label", "io.distrobridge.session.wayland=false",
             "--label", "io.distrobridge.session.pipewire=false",
         ])
-    args.extend([image, "sleep", "infinity"])
+    args.extend(["--entrypoint", "sleep", image, "infinity"])
 
     result = _container(engine, *args, timeout=300)
     if result.returncode != 0:
