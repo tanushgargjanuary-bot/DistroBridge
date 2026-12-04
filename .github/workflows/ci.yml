@@ -53,11 +53,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y podman uidmap slirp4netns fuse-overlayfs
           runner_user="$(id -un)"
-          if ! grep -q "^\${runner_user}:" /etc/subuid; then
-            echo "\${runner_user}:100000:65536" | sudo tee -a /etc/subuid
+          if ! grep -q "^${runner_user}:" /etc/subuid; then
+            echo "${runner_user}:100000:65536" | sudo tee -a /etc/subuid
           fi
-          if ! grep -q "^\${runner_user}:" /etc/subgid; then
-            echo "\${runner_user}:100000:65536" | sudo tee -a /etc/subgid
+          if ! grep -q "^${runner_user}:" /etc/subgid; then
+            echo "${runner_user}:100000:65536" | sudo tee -a /etc/subgid
           fi
           mkdir -p "$RUNNER_TEMP/xdg-runtime"
           chmod 700 "$RUNNER_TEMP/xdg-runtime"
