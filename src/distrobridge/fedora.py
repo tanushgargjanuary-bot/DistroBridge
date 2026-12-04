@@ -12,8 +12,12 @@ from distrobridge.containers import (
     _container,
     _inspect,
     _validate_engine,
+    _session_enabled,
+    _session_metadata,
+    _validate_forwarded_session,
     environment_container_name,
 )
+from distrobridge.session import discover_host_session
 
 DEFAULT_FEDORA_IMAGE = "quay.io/fedora/fedora:45"
 
@@ -39,6 +43,8 @@ def create_fedora_environment(
     image: str = DEFAULT_FEDORA_IMAGE,
     *,
     approved: bool = False,
+    wayland: bool | None = None,
+    pipewire: bool | None = None,
 ) -> Environment:
     if not approved:
         raise PermissionError("Creating a Fedora environment requires explicit approval")
@@ -47,6 +53,12 @@ def create_fedora_environment(
         raise ValueError("Invalid Fedora image reference")
 
     container_name = environment_container_name(name)
+    requested_wayland = bool(wayland)
+    requested_pipewire = bool(pipewire)
+    session = (
+        discover_host_session(wayland=requested_wayland, pipewire=requested_pipewire)
+        if requested_wayland or requested_pipewire else None
+    )
     running = _inspect(engine, container_name, "{{.State.Running}}")
     if running is not None:
         if running.lower() != "true":
@@ -54,8 +66,19 @@ def create_fedora_environment(
             if started.returncode != 0:
                 raise RuntimeError(started.stderr.strip() or "Could not start Fedora environment")
         existing_image = _inspect(engine, container_name, "{{.Config.Image}}") or image
+        metadata = _session_metadata(engine, container_name)
+        if wayland is not None and requested_wayland != _session_enabled(metadata, "wayland"):
+            raise RuntimeError("Existing Fedora environment has different Wayland forwarding settings; remove and recreate it")
+        if pipewire is not None and requested_pipewire != _session_enabled(metadata, "pipewire"):
+            raise RuntimeError("Existing Fedora environment has different PipeWire forwarding settings; remove and recreate it")
         _assert_fedora(engine, container_name)
-        return Environment(name, container_name, existing_image, True, family="fedora")
+        if _session_enabled(metadata, "wayland") or _session_enabled(metadata, "pipewire"):
+            _validate_forwarded_session(engine, container_name, metadata)
+        return Environment(
+            name, container_name, existing_image, True,
+            _session_enabled(metadata, "wayland"), _session_enabled(metadata, "pipewire"),
+            "fedora",
+        )
 
     args = [
         "run", "--detach", "--name", container_name, "--hostname", container_name,
@@ -63,18 +86,66 @@ def create_fedora_environment(
         "--cap-add=CHOWN,DAC_OVERRIDE,FOWNER,FSETID,SETGID,SETUID",
         "--pids-limit=256", "--memory=2g", "--memory-swap=2g", "--cpus=2",
         "--init", "--ipc=private", "--uts=private", "--network=slirp4netns",
-        "--userns=keep-id", "--label", "io.distrobridge.family=fedora",
-        "--entrypoint", "/usr/bin/sleep", image, "infinity",
+        "--userns=keep-id" if session is None else "--userns=keep-id:uid=65534,gid=65534",
+        "--label", "io.distrobridge.family=fedora",
     ]
+    if session is not None:
+        runtime_target = "/run/user/65534"
+        args.extend([
+            "--tmpfs", f"{runtime_target}:rw,noexec,nosuid,nodev,size=1m,mode=0700",
+            "--label", f"io.distrobridge.session.wayland={str(requested_wayland).lower()}",
+            "--label", f"io.distrobridge.session.pipewire={str(requested_pipewire).lower()}",
+            "--label", f"io.distrobridge.session.uid={session.uid}",
+            "--label", f"io.distrobridge.session.gid={session.gid}",
+            "--label", f"io.distrobridge.session.runtime_dir={session.runtime_dir}",
+            "--label", f"io.distrobridge.session.wayland_display={session.wayland_display or ''}",
+        ])
+        if session.wayland_socket:
+            args.extend([
+                "--mount",
+                f"type=glob,src={session.wayland_socket},destination={runtime_target}",
+            ])
+        if session.pipewire_socket:
+            args.extend([
+                "--mount",
+                f"type=glob,src={session.pipewire_socket},destination={runtime_target}",
+            ])
+    else:
+        args.extend([
+            "--label", "io.distrobridge.session.wayland=false",
+            "--label", "io.distrobridge.session.pipewire=false",
+        ])
+    args.extend(["--entrypoint", "/usr/bin/sleep", image, "infinity"])
     created = _container(engine, *args, timeout=600)
     if created.returncode != 0:
         raise RuntimeError(created.stderr.strip() or "Could not create Fedora environment")
     try:
         _assert_fedora(engine, container_name)
-    except (RuntimeError, OSError, subprocess.SubprocessError):
+        if session is not None:
+            owned = _container(
+                engine, "exec", container_name, "chown", "65534:65534", "/run/user/65534",
+                timeout=20,
+            )
+            if owned.returncode != 0:
+                raise RuntimeError(owned.stderr.strip() or "Could not prepare private Fedora session runtime directory")
+            metadata = _session_metadata(engine, container_name)
+            expected = {
+                "wayland": str(requested_wayland).lower(),
+                "pipewire": str(requested_pipewire).lower(),
+                "uid": str(session.uid),
+                "gid": str(session.gid),
+                "runtime_dir": str(session.runtime_dir),
+                "wayland_display": session.wayland_display or "",
+            }
+            if any(metadata.get(key) != value for key, value in expected.items()):
+                raise RuntimeError("Fedora session forwarding metadata was not stored correctly")
+            _validate_forwarded_session(engine, container_name, metadata)
+    except (RuntimeError, ValueError, PermissionError, OSError, subprocess.SubprocessError):
         _container(engine, "rm", "--force", container_name, timeout=60)
         raise
-    return Environment(name, container_name, image, True, family="fedora")
+    return Environment(
+        name, container_name, image, True, requested_wayland, requested_pipewire, "fedora",
+    )
 
 
 def install_rpm(
@@ -153,12 +224,21 @@ def run_fedora_application(
     command = ["exec"]
     if interactive:
         command.extend(["--interactive", "--tty"])
-    command.extend(["--user", "65534:65534"])
+    metadata = _session_metadata(engine, container_name)
+    uid, gid, runtime_target, _ = _validate_forwarded_session(engine, container_name, metadata)
+    command.extend(["--user", f"{uid}:{gid}"])
     if working_directory is not None:
         if not working_directory.startswith("/") or ".." in Path(working_directory).parts:
             raise ValueError("Container working directory must be a safe absolute path")
         command.extend(["--workdir", working_directory])
-    command.extend([container_name, "env", "HOME=/tmp", executable, *args])
+    environment = ["HOME=/tmp"]
+    if runtime_target:
+        environment.append(f"XDG_RUNTIME_DIR={runtime_target}")
+        if _session_enabled(metadata, "wayland"):
+            environment.append(f"WAYLAND_DISPLAY={metadata['wayland_display']}")
+        if _session_enabled(metadata, "pipewire"):
+            environment.append("PIPEWIRE_REMOTE=pipewire-0")
+    command.extend([container_name, "env", *environment, executable, *args])
     return subprocess.run([engine.command, *command], check=False, timeout=3600).returncode
 
 
