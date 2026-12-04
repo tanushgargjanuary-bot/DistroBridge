@@ -27,7 +27,7 @@ def test_real_rootless_debian_environment_lifecycle():
         )
     assert engine.rootless is True
     name = f"phase9-smoke-{uuid.uuid4().hex[:10]}"
-    environment = create_environment(engine, name, approved=True)
+    environment = create_environment(engine, name, approved=True, network="none")
     try:
         result = _container(
             engine, "exec", environment.container_name, "cat", "/etc/os-release",
@@ -68,7 +68,7 @@ def test_real_rootless_wayland_pipewire_socket_mounts(tmp_path, monkeypatch):
     environment = None
     try:
         environment = create_environment(
-            engine, name, approved=True, wayland=True, pipewire=True,
+            engine, name, approved=True, wayland=True, pipewire=True, network="none",
         )
         assert environment.wayland is True
         assert environment.pipewire is True
