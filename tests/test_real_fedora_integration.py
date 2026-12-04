@@ -5,11 +5,12 @@ import uuid
 
 import pytest
 
-from distrobridge.containers import detect_container_engine, remove_environment
+from distrobridge.containers import detect_container_engine
 from distrobridge.fedora import (
     _container,
     create_fedora_environment,
     run_fedora_application,
+    remove_fedora_environment,
 )
 
 
@@ -42,4 +43,4 @@ def test_real_rootless_fedora_package_install_and_execution():
         ) == 0
     finally:
         if environment is not None:
-            remove_environment(engine, name, approved=True)
+            remove_fedora_environment(engine, name, approved=True)
