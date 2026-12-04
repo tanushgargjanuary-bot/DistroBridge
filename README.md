@@ -4,7 +4,7 @@
 
 DistroBridge inspects Linux application artifacts and selects a native execution strategy when the host can support it. When a Debian package needs a Debian userspace, DistroBridge can use an isolated rootless container instead of modifying the host distribution.
 
-> **Status: early development.** Phase 6 adds structured application diagnostics and approved repair of missing DistroBridge-owned desktop entries. GUI/audio forwarding for container apps is not implemented.
+> **Status: early development.** Phase 7 adds container resource controls, rootless enforcement, process-output streaming, integration tests and a security policy. GUI/audio forwarding for container apps is not implemented.
 
 ## Capabilities
 
@@ -24,7 +24,10 @@ DistroBridge inspects Linux application artifacts and selects a native execution
 - Host package databases and libraries are not modified by Debian package installation
 - XDG application registry with atomic JSON persistence and schema validation
 - Unified native and rootless Debian-container application registration and launch commands
-- DistroBridge-owned desktop entries, launcher wrappers and validated PNG/SVG icon copies\n- Structured application diagnostics with stable codes, evidence, severity and repairability\n- Non-mutating repair plans and explicitly approved desktop-entry regeneration
+- DistroBridge-owned desktop entries, launcher wrappers and validated PNG/SVG icon copies
+- Structured application diagnostics and approval-gated desktop-entry repair
+- Rootless engine enforcement, CPU/memory/PID limits and isolated IPC/UTS namespaces
+- CI wheel-build validation and optional real-container smoke testing
 
 ## Requirements
 
@@ -119,15 +122,39 @@ Remove an environment and all packages/files stored inside it:
 ./bin/distrobridge environment remove debian-stable
 ~~~
 
-## Diagnostics and repair\n\nInspect all registered applications or one application. These commands are read-only:\n\n~~~bash\n./bin/distrobridge doctor --json\n./bin/distrobridge apps diagnose\n./bin/distrobridge apps diagnose example-app\n./bin/distrobridge apps repair-plan example-app\n~~~\n\nThe JSON findings include stable diagnostic codes, severity, evidence, and separate flags for diagnosability, repairability, safe automation, and required user action. DistroBridge does not execute applications during diagnosis and never uses `ldd` on inspected files.\n\nThe only automated repair in this phase is regeneration of a missing DistroBridge-owned desktop entry for an existing native application payload:\n\n~~~bash\n./bin/distrobridge apps repair example-app\n~~~\n\nThe command requests approval; use `--yes` only when explicitly approving the write. It verifies that the resulting desktop entry exists. Missing payloads, broken registry data, missing libraries, and container failures require user action. DistroBridge preserves an unreadable registry instead of replacing it.\n\n## Container security model
+## Diagnostics and repair
+
+Inspect all registered applications or one application. These commands are read-only:
+
+~~~bash
+./bin/distrobridge doctor --json
+./bin/distrobridge apps diagnose
+./bin/distrobridge apps diagnose example-app
+./bin/distrobridge apps repair-plan example-app
+~~~
+
+The JSON findings include stable diagnostic codes, severity, evidence, and separate flags for diagnosability, repairability, safe automation, and required user action. DistroBridge does not execute applications during diagnosis and never uses `ldd` on inspected files.
+
+The only automated repair in this phase is regeneration of a missing DistroBridge-owned desktop entry for an existing native application payload:
+
+~~~bash
+./bin/distrobridge apps repair example-app
+~~~
+
+The command requests approval; use `--yes` only when explicitly approving the write. It verifies that the resulting desktop entry exists. Missing payloads, broken registry data, missing libraries, and container failures require user action. DistroBridge preserves an unreadable registry instead of replacing it.
+
+## Container security model
 
 - Only rootless Podman or rootless Docker is accepted. Rootful daemons are rejected.
-- Containers are not privileged; all Linux capabilities are dropped and no-new-privileges is enabled.
+- Containers are not privileged; all Linux capabilities are dropped by default and no-new-privileges is enabled.
+- Managed containers have CPU, memory, swap and PID limits, private IPC/UTS namespaces, and an init process.
+- Every container operation checks that the selected engine is rootless.
 - No host root filesystem or broad host directory mounts are added.
 - A Debian environment has bridge networking so APT can retrieve packages. This is an explicit network-enabled environment, not an offline sandbox.
 - Package inspection reads only the control archive. It does not extract or execute package payloads or maintainer scripts on the host.
 - Package installation runs inside the Debian container after explicit approval.
-- Application execution uses an unprivileged container UID and does not automatically expose host display/audio sockets.
+- Application execution uses an unprivileged container UID, streams output without buffering it in memory, and does not automatically expose host display/audio sockets.
+- Package-install temporary files are removed after the operation. A failed APT install may still leave partial package-manager changes; inspect dpkg state before retrying.
 
 Containers are not a complete security boundary for hostile software. Do not run untrusted applications unless you accept the risks of executing them in a container.
 
@@ -143,6 +170,20 @@ Containers are not a complete security boundary for hostile software. Do not run
 - Applications that need kernel modules, host drivers, privileged services, or special hardware access may not work in a container.
 - The environment uses bridge networking for package installation and runtime.
 - Application executable discovery is heuristic. Confirm the correct path before running it.
+
+## Security policy
+
+See [SECURITY.md](SECURITY.md) for the threat model, trust boundaries and private vulnerability-reporting process. Rootless containers share the host kernel and are not a complete sandbox. The Debian environment currently has bridge networking for both package installation and application runtime.
+
+## Optional real-container integration test
+
+The normal CI suite uses fake or mocked container engines. To test a real rootless Podman or Docker lifecycle on a Linux host, explicitly opt in:
+
+~~~bash
+DISTROBRIDGE_REAL_CONTAINER_TESTS=1 pytest tests/test_real_container_integration.py
+~~~
+
+This test may pull the Debian image and creates then removes a uniquely named DistroBridge test container.
 
 ## Development
 
@@ -161,8 +202,8 @@ Development dependencies are optional and are not runtime dependencies.
 3. Debian compatibility engine
 4. Intelligent dependency resolution and cross-distribution package mapping — current
 5. Desktop integration and application registry — current
-6. Diagnostics and repair
-7. Security, integration testing and hardening
+6. Diagnostics and repair — implemented
+7. Security, integration testing and hardening — implemented
 8. v1.0 release
 
 ## License

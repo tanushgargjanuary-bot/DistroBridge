@@ -7,7 +7,11 @@ import struct
 import subprocess
 import zipfile
 from dataclasses import asdict, dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+MAX_JAR_ARCHIVE_SIZE = 512 * 1024 * 1024
+MAX_JAR_ENTRIES = 100_000
+MAX_JAR_MANIFEST_SIZE = 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -193,17 +197,43 @@ def _manifest_attributes(raw: str) -> dict[str, str]:
 
 def inspect_jar(path: str | Path) -> JarInfo:
     target = Path(path).expanduser()
+    if target.stat().st_size > MAX_JAR_ARCHIVE_SIZE:
+        raise ValueError("JAR archive exceeds the 512 MiB inspection size limit")
     if not zipfile.is_zipfile(target):
         raise ValueError(f"Not a valid JAR/ZIP archive: {target}")
     with zipfile.ZipFile(target) as archive:
-        names = {name.upper(): name for name in archive.namelist()}
-        manifest_name = names.get("META-INF/MANIFEST.MF")
-        attrs = _manifest_attributes(archive.read(manifest_name).decode("utf-8", "replace")) if manifest_name else {}
+        entries = archive.infolist()
+        if len(entries) > MAX_JAR_ENTRIES:
+            raise ValueError("JAR archive contains too many entries")
+        names = {}
+        for entry in entries:
+            member_path = PurePosixPath(entry.filename)
+            if (
+                entry.filename.startswith("/")
+                or "\\" in entry.filename
+                or "\x00" in entry.filename
+                or ".." in member_path.parts
+            ):
+                raise ValueError("JAR archive contains an unsafe member path")
+            key = entry.filename.upper()
+            if key in names:
+                raise ValueError(f"JAR archive contains duplicate member names: {entry.filename}")
+            names[key] = entry
+        manifest = names.get("META-INF/MANIFEST.MF")
+        if manifest and manifest.file_size > MAX_JAR_MANIFEST_SIZE:
+            raise ValueError("JAR manifest exceeds the 1 MiB inspection size limit")
+        attrs = (
+            _manifest_attributes(
+                archive.read(manifest.filename).decode("utf-8", "replace")
+            )
+            if manifest else {}
+        )
         class_versions: list[int] = []
-        for name in archive.namelist():
+        for entry in entries:
+            name = entry.filename
             if not name.endswith(".class") or name.startswith("META-INF/versions/"):
                 continue
-            with archive.open(name) as class_file:
+            with archive.open(entry) as class_file:
                 header = class_file.read(8)
             if len(header) == 8 and header[:4] == b"\xca\xfe\xba\xbe":
                 class_versions.append(struct.unpack(">H", header[6:8])[0])
@@ -213,7 +243,7 @@ def inspect_jar(path: str | Path) -> JarInfo:
             attrs.get("main-class"), attrs.get("automatic-module-name"),
             attrs.get("implementation-title"), attrs.get("implementation-version"),
             attrs.get("multi-release", "false").lower() == "true",
-            manifest_name is not None, minimum_java,
+            manifest is not None, minimum_java,
         )
 
 

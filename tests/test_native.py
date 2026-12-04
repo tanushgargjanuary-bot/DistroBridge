@@ -182,3 +182,20 @@ def test_inspect_elf_rejects_wrong_class_library_from_runpath(tmp_path: Path, mo
     info = inspect_elf(binary)
     assert info.missing == ("libdemo.so",)
     assert info.incompatible == (("libdemo.so", str(library)),)
+
+
+
+def test_jar_inspection_rejects_path_traversal(tmp_path):
+    jar = tmp_path / "unsafe.jar"
+    with zipfile.ZipFile(jar, "w") as archive:
+        archive.writestr("../escape.class", b"not a class")
+    with pytest.raises(ValueError, match="unsafe member path"):
+        inspect_jar(jar)
+
+
+def test_jar_inspection_rejects_oversized_manifest(tmp_path):
+    jar = tmp_path / "large-manifest.jar"
+    with zipfile.ZipFile(jar, "w") as archive:
+        archive.writestr("META-INF/MANIFEST.MF", "X: " + ("a" * (1024 * 1024)))
+    with pytest.raises(ValueError, match="1 MiB"):
+        inspect_jar(jar)
