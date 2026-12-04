@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import re
 import subprocess
-from pathlib import Path
 from collections.abc import Sequence
+from pathlib import Path
 
 from distrobridge.containers import (
     ContainerEngine,
