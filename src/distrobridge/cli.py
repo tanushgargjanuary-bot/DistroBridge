@@ -23,11 +23,11 @@ from distrobridge.containers import (
     run_application,
 )
 from distrobridge.debian import inspect_deb, package_dict
-from distrobridge.detection import detect_file
+from distrobridge.dependency_resolution import (\n    analyze_debian_dependencies,\n    analyze_elf_strategy,\n    collect_host_inventory,\n    strategy_dict,\n)\nfrom distrobridge.detection import detect_file
 from distrobridge.engine import execute_plan, plan_execution
 from distrobridge.inspection import as_dict, inspect_elf, inspect_jar
 from distrobridge.runtimes import discover_java, runtime_dict
-from distrobridge.system import host_info
+from distrobridge.system import host_info, read_os_release
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -145,12 +145,32 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(data, indent=2))
 
         elif args.command == "compatibility":
-            package = inspect_deb(args.path)
-            result = {
-                "backend": asdict(select_backend(args.path)),
-                "compatibility": report_dict(analyze_debian_package(package)),
-                "package": package_dict(package),
-            }
+            detection = detect_file(args.path)
+            inventory = collect_host_inventory(os_release=read_os_release())
+            if detection.format == "deb":
+                package = inspect_deb(args.path)
+                strategy = analyze_debian_dependencies(package, inventory)
+                result = {
+                    "backend": asdict(select_backend(args.path)),
+                    "compatibility": report_dict(analyze_debian_package(package)),
+                    "strategy": strategy_dict(strategy),
+                    "package": package_dict(package),
+                }
+            elif detection.format in {"elf", "appimage"}:
+                result = {
+                    "strategy": strategy_dict(analyze_elf_strategy(args.path)),
+                    "host_inventory": {
+                        "distribution": inventory.distribution,
+                        "architecture": inventory.architecture,
+                        "package_manager": inventory.package_manager,
+                        "inventory_complete": inventory.inventory_complete,
+                        "warnings": inventory.warnings,
+                    },
+                }
+            else:
+                raise ValueError(
+                    f"Compatibility analysis is not supported for {detection.format!r}"
+                )
             print(json.dumps(result, indent=2))
 
         elif args.command == "runtimes":
