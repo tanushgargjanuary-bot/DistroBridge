@@ -94,7 +94,7 @@ def test_unmapped_dependency_stays_unknown():
 
 def test_elf_native_requires_complete_readelf_evidence(tmp_path):
     info = ElfInfo(
-        64, "little", "x86_64", "/lib64/ld-linux-x86-64.so.2",
+        64, "little", "x86_64", None,
         ("libc.so.6",), False, True, "ET_DYN", (), (),
     )
     report = analyze_elf_strategy(
