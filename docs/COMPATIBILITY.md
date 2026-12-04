@@ -11,9 +11,13 @@ This document separates implemented code paths from environments that have actua
 | Native ELF inspection | Unit tests and mocked integration tests | No broad distro matrix recorded | Partial |
 | AppImage/JAR inspection and execution | Unit tests | Depends on host runtime/libraries | Partial |
 | Debian .deb metadata inspection | Unit tests for archive/control parsing | No arbitrary-package acceptance claim | Partial |
+| RPM metadata inspection | Bounded parser tests for headers, dependency arrays and malformed inputs | No arbitrary-package acceptance claim | CI-covered |
+| Fedora rootless container lifecycle | Unit tests; dedicated Ubuntu CI Podman test installs `hello` and executes it | Manual host acceptance pending | CI-covered; host-pending |
+| Fedora RPM installation | DNF package installation tested in real Fedora container; local RPM copy/install covered by unit mocks | Arbitrary third-party RPM acceptance pending | Partial |
 | Rootless Debian container lifecycle | Dedicated Ubuntu CI job passed with rootless Podman | Manual target-host acceptance still pending | CI-covered; host-pending |
 | Debian/Ubuntu host | Ubuntu CI runner with rootless Podman lifecycle and socket-mount tests | Manual acceptance not recorded | CI-covered; manual host-pending |
 | Arch/Omarchy host | No Arch CI job | Manual acceptance not recorded | Unverified |
+| Fedora container | Ubuntu CI creates a rootless Fedora 45 container, installs `hello` with DNF and executes it | Manual host acceptance not recorded | CI-covered; host-pending |
 | Wayland forwarding | Ubuntu CI mounted a dummy Unix socket with rootless Podman and verified mapped ownership; no compositor protocol test | Real-host GUI smoke test pending | Mount CI-covered; GUI host-pending |
 | PipeWire forwarding | Ubuntu CI mounted a dummy Unix socket with rootless Podman and verified mapped ownership; no audio protocol test | Real-host audio smoke test pending | Mount CI-covered; audio host-pending |
 | X11 / PulseAudio / DBus / portals | Not implemented | Not tested | Unsupported |
@@ -41,8 +45,8 @@ Automated evidence: Ubuntu GitHub Actions runner passed the real rootless Podman
 
 ## Support boundaries
 
-- Debian stable-slim is the only managed container userspace currently provided.
-- Rootless Podman is preferred; rootless Docker is a fallback.
+- Debian stable-slim and Fedora 45 are the managed container userspaces.
+- Rootless Podman is required for Fedora; rootless Docker is supported only for Debian.
 - Containers share the host kernel and are not a complete security boundary.
 - Native ELF checks do not prove symbol-version compatibility, runtime dlopen behavior, or every environment-dependent library requirement.
 - Package-name mappings are candidates, not ABI proof.
